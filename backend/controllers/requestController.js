@@ -1,7 +1,12 @@
 const BloodRequest = require('../models/BloodRequest');
 const DonationResponse = require('../models/DonationResponse');
 const HospitalProfile = require('../models/HospitalProfile');
+const DonorProfile = require('../models/DonorProfile');
 const { findMatchingDonors } = require('../services/matchingService');
+const { getCompatibleDonorGroups } = require('../utils/bloodCompatibility');
+const {
+  notifyHospitalOfDonorApplication,
+} = require('../services/notificationService');
 
 const formatRequestOutput = (reqDoc) => {
   const obj = reqDoc.toObject ? reqDoc.toObject() : reqDoc;
@@ -268,6 +273,100 @@ const getMatchingDonorsForRequest = async (req, res, next) => {
   }
 };
 
+// @desc    Donor self-applies to an open blood request
+// @route   POST /api/requests/:id/apply
+const applyToRequest = async (req, res, next) => {
+  try {
+    const request = await BloodRequest.findById(req.params.id);
+    if (!request) {
+      return res.status(404).json({ success: false, message: 'Blood request not found.' });
+    }
+
+    // Only allow applying to open requests
+    const closedStatuses = ['completed', 'fulfilled', 'cancelled'];
+    if (closedStatuses.includes(request.status)) {
+      return res.status(400).json({
+        success: false,
+        message: 'This blood request is no longer accepting applications.',
+      });
+    }
+
+    // Fetch the donor profile
+    const donorProfile = await DonorProfile.findOne({ user: req.user._id });
+    if (!donorProfile) {
+      return res.status(404).json({ success: false, message: 'Donor profile not found.' });
+    }
+
+    // Blood group compatibility check
+    const compatibleGroups = getCompatibleDonorGroups(request.bloodGroup);
+    if (!compatibleGroups.includes(donorProfile.bloodGroup)) {
+      return res.status(400).json({
+        success: false,
+        message: `Your blood group (${donorProfile.bloodGroup}) is not compatible with this request (${request.bloodGroup}). Compatible donor groups: ${compatibleGroups.join(', ')}.`,
+      });
+    }
+
+    // Prevent duplicate application
+    const existing = await DonationResponse.findOne({
+      requestId: request._id,
+      donorId: req.user._id,
+    });
+    if (existing) {
+      return res.status(409).json({
+        success: false,
+        message: 'You have already applied to this blood request.',
+        data: { status: existing.status },
+      });
+    }
+
+    // Fetch hospital profile for name
+    const hospitalProfile = await HospitalProfile.findOne({ user: request.hospital });
+
+    // Create the DonationResponse (donor-initiated)
+    const responseDoc = await DonationResponse.create({
+      requestId: request._id,
+      donorId: req.user._id,
+      hospitalId: request.hospital,
+      requestBloodGroup: request.bloodGroup,
+      hospitalName: request.hospitalName || (hospitalProfile && hospitalProfile.hospitalName) || 'Hospital',
+      donorName: donorProfile.name,
+      donorBloodGroup: donorProfile.bloodGroup,
+      donorPhone: donorProfile.phone,
+      status: 'sent',
+      message: req.body.message ? req.body.message.trim() : '',
+    });
+
+    // Update request status to 'sent' if it was still 'pending'
+    if (request.status === 'pending') {
+      request.status = 'sent';
+      await request.save();
+    }
+
+    // Notify the hospital
+    await notifyHospitalOfDonorApplication({
+      hospitalUserId: request.hospital,
+      donorName: donorProfile.name,
+      bloodGroup: donorProfile.bloodGroup,
+      requestBloodGroup: request.bloodGroup,
+    });
+
+    const obj = responseDoc.toObject();
+    res.status(201).json({
+      success: true,
+      message: 'You have successfully applied to this blood request. The hospital will be notified.',
+      data: {
+        ...obj,
+        id: obj._id.toString(),
+        requestId: obj.requestId.toString(),
+        donorId: obj.donorId.toString(),
+        hospitalId: obj.hospitalId.toString(),
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
 module.exports = {
   createRequest,
   listHospitalRequests,
@@ -276,4 +375,5 @@ module.exports = {
   updateRequest,
   deleteRequest,
   getMatchingDonorsForRequest,
+  applyToRequest,
 };

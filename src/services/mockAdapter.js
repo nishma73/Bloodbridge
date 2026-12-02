@@ -215,6 +215,104 @@ export const mockAdapter = {
       persist()
       return delay(true)
     },
+
+    /** Find donors compatible with a request — mirrors the backend matching logic. */
+    async getMatchingDonors(id, filters = {}) {
+      const { radiusKm = 25, availableOnly = false, verifiedOnly = false, search = '' } = filters
+      const request = getDb().requests.find((r) => r.id === id)
+      if (!request) throw new Error('Request not found.')
+
+      // Blood compatibility map (ABO + Rh simplified)
+      const compatMap = {
+        'O-': ['O-'],
+        'O+': ['O-', 'O+'],
+        'A-': ['O-', 'A-'],
+        'A+': ['O-', 'O+', 'A-', 'A+'],
+        'B-': ['O-', 'B-'],
+        'B+': ['O-', 'O+', 'B-', 'B+'],
+        'AB-': ['O-', 'A-', 'B-', 'AB-'],
+        'AB+': ['O-', 'O+', 'A-', 'A+', 'B-', 'B+', 'AB-', 'AB+'],
+      }
+      const compatible = compatMap[request.bloodGroup] || [request.bloodGroup]
+
+      let donors = getDb().users.filter(
+        (u) => u.role === 'donor' && compatible.includes(u.bloodGroup),
+      )
+      if (availableOnly) donors = donors.filter((d) => d.available)
+      if (verifiedOnly) donors = donors.filter((d) => d.verified)
+      if (search) {
+        const q = search.toLowerCase()
+        donors = donors.filter(
+          (d) =>
+            (d.name || '').toLowerCase().includes(q) ||
+            (d.city || '').toLowerCase().includes(q) ||
+            (d.bloodGroup || '').toLowerCase().includes(q),
+        )
+      }
+
+      return delay({
+        request,
+        matches: donors.map(publicUser),
+        totalFound: donors.length,
+        compatibleDonorGroups: compatible,
+        disclaimer: 'Mock data only. Confirm compatibility clinically before transfusion.',
+      })
+    },
+
+    /** Donor self-applies to an open request. */
+    async apply(requestId, message = '') {
+      const database = getDb()
+      const request = database.requests.find((r) => r.id === requestId)
+      if (!request) throw new Error('Request not found.')
+      const closedStatuses = ['completed', 'fulfilled', 'cancelled']
+      if (closedStatuses.includes(request.status)) {
+        throw new Error('This blood request is no longer accepting applications.')
+      }
+      const sessionUid = localStorage.getItem(SESSION_KEY)
+      const donor = sessionUid ? database.users.find((u) => u.uid === sessionUid) : null
+      if (!donor) throw new Error('Donor profile not found.')
+
+      const already = database.responses.find(
+        (r) => r.requestId === requestId && r.donorId === donor.uid,
+      )
+      if (already) throw new Error('You have already applied to this blood request.')
+
+      const response = {
+        id: uid('res'),
+        requestId,
+        requestBloodGroup: request.bloodGroup,
+        hospitalId: request.hospitalId,
+        hospitalName: request.hospitalName,
+        donorId: donor.uid,
+        donorName: donor.name,
+        donorBloodGroup: donor.bloodGroup,
+        donorPhone: donor.phone,
+        status: 'sent',
+        message: message || '',
+        createdAt: new Date().toISOString(),
+        respondedAt: null,
+      }
+      database.responses.push(response)
+
+      if (request.status === 'pending') {
+        request.status = 'sent'
+        request.updatedAt = new Date().toISOString()
+      }
+
+      // Notify hospital
+      database.notifications.unshift({
+        id: uid('note'),
+        userId: request.hospitalId,
+        title: 'Donor applied to your request',
+        body: `${donor.name} (${donor.bloodGroup}) has applied to your ${request.bloodGroup} blood request.`,
+        read: false,
+        link: '/hospital',
+        createdAt: new Date().toISOString(),
+      })
+
+      persist()
+      return delay(response)
+    },
   },
 
   // ----- Donor responses ---------------------------------------------------

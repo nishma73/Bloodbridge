@@ -335,6 +335,14 @@ export const apiAdapter = {
       const res = await request(`/requests/${id}/matching-donors${qs}`);
       return res;
     },
+
+    async apply(requestId, message = '') {
+      const res = await request(`/requests/${requestId}/apply`, {
+        method: 'POST',
+        body: { message },
+      });
+      return res.data || res;
+    },
   },
 
   // ----- Donor Responses ---------------------------------------------------

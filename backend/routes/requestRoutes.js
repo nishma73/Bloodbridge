@@ -8,6 +8,7 @@ const {
   updateRequest,
   deleteRequest,
   getMatchingDonorsForRequest,
+  applyToRequest,
 } = require('../controllers/requestController');
 const { verifyToken } = require('../middleware/auth');
 const { authorizeRoles } = require('../middleware/rbac');
@@ -22,6 +23,9 @@ router.get('/hospital/:hospitalId?', verifyToken, listHospitalRequests);
 // Specific request matching (before general /:id)
 router.get('/:id/matching-donors', verifyToken, authorizeRoles('hospital', 'admin'), getMatchingDonorsForRequest);
 
+// Donor self-apply to an open request
+router.post('/:id/apply', verifyToken, authorizeRoles('donor'), applyToRequest);
+
 // Specific request details
 router.get('/:id', getRequestById);
 
@@ -31,3 +35,4 @@ router.put('/:id', verifyToken, updateRequest);
 router.delete('/:id', verifyToken, deleteRequest);
 
 module.exports = router;
+

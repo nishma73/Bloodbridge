@@ -14,15 +14,17 @@ export const REQUEST_STATUSES = [
   'accepted',
   'declined',
   'completed',
+  'fulfilled',
   'cancelled',
 ]
 
 export const STATUS_META = {
-  pending: { label: 'Pending', className: 'bg-slate-100 text-slate-700 border-slate-200' },
-  sent: { label: 'Sent', className: 'bg-sky-100 text-sky-800 border-sky-200' },
-  accepted: { label: 'Accepted', className: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
-  declined: { label: 'Declined', className: 'bg-rose-100 text-rose-800 border-rose-200' },
+  pending:   { label: 'Pending',   className: 'bg-slate-100 text-slate-700 border-slate-200' },
+  sent:      { label: 'Sent',      className: 'bg-sky-100 text-sky-800 border-sky-200' },
+  accepted:  { label: 'Accepted',  className: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
+  declined:  { label: 'Declined',  className: 'bg-rose-100 text-rose-800 border-rose-200' },
   completed: { label: 'Completed', className: 'bg-violet-100 text-violet-800 border-violet-200' },
+  fulfilled: { label: 'Fulfilled', className: 'bg-teal-100 text-teal-800 border-teal-200' },
   cancelled: { label: 'Cancelled', className: 'bg-slate-200 text-slate-600 border-slate-300' },
 }
 
