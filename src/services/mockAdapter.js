@@ -80,6 +80,8 @@ export const mockAdapter = {
         email: normalized,
         password,
         verified: false,
+        isActive: true,
+        isReported: false,
         createdAt: new Date().toISOString(),
         ...profile,
       }
@@ -351,7 +353,7 @@ export const mockAdapter = {
           userId: donorId,
           title: 'New donation request',
           body: `${request.hospitalName} needs ${request.bloodGroup} blood${
-            request.urgency === 'high' ? ' urgently' : ''
+            request.urgency === 'critical' ? ' urgently' : ''
           }.`,
           read: false,
           link: '/donor',

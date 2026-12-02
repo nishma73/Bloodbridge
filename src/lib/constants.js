@@ -1,11 +1,11 @@
 // Shared UI constants and small formatting helpers.
 
-export const URGENCY_LEVELS = ['low', 'medium', 'high']
+export const URGENCY_LEVELS = ['critical', 'urgent', 'normal']
 
 export const URGENCY_META = {
-  low: { label: 'Low', className: 'bg-slate-100 text-slate-700 border-slate-200', rank: 1 },
-  medium: { label: 'Medium', className: 'bg-amber-100 text-amber-800 border-amber-200', rank: 2 },
-  high: { label: 'High', className: 'bg-primary/10 text-primary-dark border-primary/30', rank: 3 },
+  critical: { label: 'Critical', className: 'bg-primary/10 text-primary-dark border-primary/30', rank: 3 },
+  urgent: { label: 'Urgent', className: 'bg-amber-100 text-amber-800 border-amber-200', rank: 2 },
+  normal: { label: 'Normal', className: 'bg-slate-100 text-slate-700 border-slate-200', rank: 1 },
 }
 
 export const REQUEST_STATUSES = [

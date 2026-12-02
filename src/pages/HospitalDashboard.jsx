@@ -64,6 +64,15 @@ export default function HospitalDashboard() {
     [allResponses],
   )
 
+  const [responseFilter, setResponseFilter] = useState('all')
+  const filteredResponses = useMemo(
+    () =>
+      responseFilter === 'all'
+        ? allResponses
+        : allResponses.filter((r) => r.status === responseFilter),
+    [allResponses, responseFilter],
+  )
+
   const responseSummary = (requestId) => {
     const list = responsesByRequest[requestId] || []
     return {
@@ -143,7 +152,7 @@ export default function HospitalDashboard() {
           <div className="grid gap-4 lg:grid-cols-2">
             {active.map((request) => {
               const summary = responseSummary(request.id)
-              const urgent = request.urgency === 'high'
+              const urgent = request.urgency === 'critical'
               return (
                 <div
                   key={request.id}
@@ -167,7 +176,7 @@ export default function HospitalDashboard() {
 
                   {urgent && (
                     <p className="mt-3 rounded-lg bg-alert px-3 py-2 text-xs font-medium text-primary-dark">
-                      ⚡ High urgency — prioritise donor outreach.
+                      ⚡ Critical urgency — prioritise donor outreach.
                     </p>
                   )}
 
@@ -200,23 +209,52 @@ export default function HospitalDashboard() {
         )}
       </section>
 
-      {/* Recent donor responses */}
-      {recentResponses.length > 0 && (
+      {/* Donor responses with filters */}
+      {allResponses.length > 0 && (
         <section className="mb-8">
-          <h2 className="section-title mb-3">Recent donor responses</h2>
+          <div className="flex flex-wrap items-center gap-3 mb-3">
+            <h2 className="section-title mb-0">Donor responses</h2>
+            <div className="flex flex-wrap gap-1">
+              {[
+                { key: 'all', label: 'All' },
+                { key: 'sent', label: 'Pending' },
+                { key: 'accepted', label: 'Accepted' },
+                { key: 'declined', label: 'Declined' },
+                { key: 'completed', label: 'Completed' },
+              ].map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setResponseFilter(tab.key)}
+                  className={`badge border ${responseFilter === tab.key ? 'border-primary bg-primary/10 text-primary-dark' : 'border-gray-200 bg-white text-gray-600'}`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+            <span className="text-sm text-gray-500">{filteredResponses.length} response{filteredResponses.length !== 1 ? 's' : ''}</span>
+          </div>
           <div className="card divide-y divide-black/5">
-            {recentResponses.map((response) => (
+            {filteredResponses.map((response) => (
               <div key={response.id} className="flex items-center justify-between gap-3 p-4">
                 <div className="flex items-center gap-3">
                   <BloodBadge group={response.donorBloodGroup} />
                   <div>
                     <p className="text-sm font-semibold text-heading">{response.donorName}</p>
                     <p className="text-xs text-gray-500">
-                      For {response.requestBloodGroup} · {timeAgo(response.createdAt)}
+                      For {response.requestBloodGroup} · {response.hospitalName} · {timeAgo(response.createdAt)}
                     </p>
+                    {response.message && (
+                      <p className="mt-1 text-xs italic text-gray-500">“{response.message}”</p>
+                    )}
                   </div>
                 </div>
-                <StatusBadge status={response.status} />
+                <div className="flex items-center gap-2">
+                  <StatusBadge status={response.status} />
+                  {response.status === 'accepted' && (
+                    <span className="text-xs text-emerald-600">Awaiting donation</span>
+                  )}
+                </div>
               </div>
             ))}
           </div>

@@ -8,9 +8,9 @@ import { URGENCY_LEVELS, URGENCY_META } from '../lib/constants'
 import { Alert, PageHeader, SelectField, TextAreaField, TextField } from '../components/ui'
 
 const URGENCY_COPY = {
-  low: 'Routine — stock replenishment or elective procedures.',
-  medium: 'Needed soon — scheduled surgery or a stable patient.',
-  high: 'Emergency — critical patient requiring immediate attention.',
+  critical: 'Emergency — critical patient requiring immediate attention.',
+  urgent: 'Needed soon — scheduled surgery or a stable patient.',
+  normal: 'Routine — stock replenishment or elective procedures.',
 }
 
 export default function CreateRequest() {
@@ -21,7 +21,11 @@ export default function CreateRequest() {
   const [form, setForm] = useState({
     bloodGroup: 'O+',
     units: 1,
-    urgency: 'medium',
+    urgency: 'urgent',
+    hospitalName: user.hospitalName || '',
+    hospitalAddress: user.address || '',
+    contactPerson: user.contactPerson || '',
+    contactPhone: user.phone || '',
     city: user.city || '',
     latitude: user.latitude ?? 12.9716,
     longitude: user.longitude ?? 77.5946,
@@ -29,6 +33,7 @@ export default function CreateRequest() {
     requiredBy: '',
     notes: '',
   })
+  const [radiusPreset, setRadiusPreset] = useState(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -53,7 +58,10 @@ export default function CreateRequest() {
     try {
       const created = await service.requests.create({
         hospitalId: user.uid,
-        hospitalName: user.hospitalName || 'Hospital',
+        hospitalName: (form.hospitalName || user.hospitalName || 'Hospital').trim(),
+        hospitalAddress: (form.hospitalAddress || '').trim(),
+        contactPerson: (form.contactPerson || user.contactPerson || '').trim(),
+        contactPhone: (form.contactPhone || user.phone || '').trim(),
         bloodGroup: form.bloodGroup,
         units,
         urgency: form.urgency,
@@ -135,6 +143,42 @@ export default function CreateRequest() {
             {compatible.join(', ')}
           </Alert>
 
+          {/* Hospital contact details */}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <TextField
+              id="hospitalName"
+              label="Hospital name"
+              value={form.hospitalName}
+              onChange={update('hospitalName')}
+              placeholder="Sunrise Multispeciality Hospital"
+              hint="Defaults to your registered hospital name."
+            />
+            <TextField
+              id="contactPerson"
+              label="Contact person"
+              value={form.contactPerson}
+              onChange={update('contactPerson')}
+              placeholder="Dr. Priya Menon"
+            />
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <TextField
+              id="hospitalAddress"
+              label="Hospital address"
+              value={form.hospitalAddress}
+              onChange={update('hospitalAddress')}
+              placeholder="12 MG Road, Bengaluru 560001"
+            />
+            <TextField
+              id="contactPhone"
+              label="Contact phone"
+              value={form.contactPhone}
+              onChange={update('contactPhone')}
+              placeholder="+91 80000 12345"
+            />
+          </div>
+
           <div className="grid gap-4 sm:grid-cols-2">
             <TextField
               id="city"
@@ -149,6 +193,7 @@ export default function CreateRequest() {
               label="Needed by (optional)"
               value={form.requiredBy}
               onChange={update('requiredBy')}
+              hint="When the blood is needed."
             />
           </div>
 
@@ -178,6 +223,26 @@ export default function CreateRequest() {
               value={form.radiusKm}
               onChange={update('radiusKm')}
             />
+            <div className="flex flex-wrap gap-2">
+              {[
+                { km: 5, label: '5 km' },
+                { km: 10, label: '10 km' },
+                { km: 20, label: '20 km' },
+                { km: 50, label: '50 km' },
+              ].map((preset) => (
+                <button
+                  key={preset.km}
+                  type="button"
+                  onClick={() => {
+                    setForm((f) => ({ ...f, radiusKm: preset.km }))
+                    setRadiusPreset(preset.km)
+                  }}
+                  className={`badge border ${form.radiusKm === preset.km ? 'border-primary bg-primary/10 text-primary-dark' : 'border-gray-200 bg-white text-gray-600'}`}
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           <TextAreaField
