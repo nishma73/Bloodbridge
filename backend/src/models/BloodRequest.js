@@ -4,7 +4,7 @@
 const mongoose = require('mongoose')
 
 const STATUSES = ['pending', 'sent', 'accepted', 'declined', 'completed', 'cancelled']
-const URGENCY_LEVELS = ['low', 'medium', 'high']
+const URGENCY_LEVELS = ['critical', 'urgent', 'normal']
 const BLOOD_GROUPS = [
   'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-',
 ]
@@ -35,7 +35,7 @@ const bloodRequestSchema = new mongoose.Schema(
     urgency: {
       type: String,
       enum: URGENCY_LEVELS,
-      default: 'medium',
+      default: 'urgent',
     },
     requiredBy: { type: Date },
     status: {

@@ -18,7 +18,7 @@ const { bloodRequestValidation } = require('../middleware/validation');
 router.get('/open', listOpenRequests);
 
 // Hospital-specific requests
-router.get('/hospital/:hospitalId?', verifyToken, listHospitalRequests);
+router.get('/hospital{/:hospitalId}', verifyToken, listHospitalRequests);
 
 // Specific request matching (before general /:id)
 router.get('/:id/matching-donors', verifyToken, authorizeRoles('hospital', 'admin'), getMatchingDonorsForRequest);

@@ -87,8 +87,8 @@ const bloodRequestValidation = [
     .withMessage('Units must be an integer between 1 and 100'),
   body('urgency')
     .optional()
-    .isIn(['low', 'medium', 'high'])
-    .withMessage('Urgency must be low, medium, or high'),
+    .isIn(['critical', 'urgent', 'normal'])
+    .withMessage('Urgency must be critical, urgent, or normal'),
   body('city')
     .notEmpty()
     .withMessage('City is required'),

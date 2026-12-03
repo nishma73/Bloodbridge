@@ -22,7 +22,7 @@ const notifyDonorsOfRequest = async (donorUserIds, request) => {
       userId,
       title: 'New donation request',
       body: `${request.hospitalName} needs ${request.bloodGroup} blood${
-        request.urgency === 'high' ? ' urgently' : ''
+        request.urgency === 'critical' ? ' urgently' : ''
       }.`,
       link: '/donor',
     })

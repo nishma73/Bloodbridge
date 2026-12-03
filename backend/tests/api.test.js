@@ -216,7 +216,7 @@ test('Hospital can create a blood request and find matching donors', async () =>
     .send({
       bloodGroup: 'A+',
       units: 2,
-      urgency: 'high',
+      urgency: 'critical',
       city: 'Bengaluru',
       latitude: 12.9716,
       longitude: 77.5946,
@@ -269,7 +269,7 @@ test('End-to-end request dispatch, donor response, and completion', async () => 
     .send({
       bloodGroup: 'O-',
       units: 1,
-      urgency: 'high',
+      urgency: 'critical',
       city: 'Bengaluru',
       latitude: 12.9716,
       longitude: 77.5946,

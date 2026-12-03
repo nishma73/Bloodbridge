@@ -32,8 +32,8 @@ const bloodRequestSchema = new mongoose.Schema(
     },
     urgency: {
       type: String,
-      enum: ['low', 'medium', 'high'],
-      default: 'medium',
+      enum: ['critical', 'urgent', 'normal'],
+      default: 'urgent',
       index: true,
     },
     city: {

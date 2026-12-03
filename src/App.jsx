@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import Navbar from './components/Navbar'
 import Footer from './components/Footer'
 import BloodFlow from './components/BloodFlow'
+import ErrorBoundary from './components/ErrorBoundary'
 import ProtectedRoute from './components/ProtectedRoute'
 import { PageLoader } from './components/ui'
 import { useAuth } from './context/AuthContext'
@@ -54,83 +55,87 @@ function DashboardRedirect() {
 }
 
 export default function App() {
+  const location = useLocation()
   return (
-    <div className="relative flex min-h-screen flex-col">
-      <ScrollToTop />
-      <ScrollToHash />
-      <BloodFlow />
-      <Navbar />
-      <main className="flex-1">
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Register />} />
-          <Route path="/dashboard" element={<DashboardRedirect />} />
+    // Keyed by pathname: navigating away from a crashed page resets the boundary.
+    <ErrorBoundary key={location.pathname}>
+      <div className="relative flex min-h-screen flex-col">
+        <ScrollToTop />
+        <ScrollToHash />
+        <BloodFlow />
+        <Navbar />
+        <main className="flex-1">
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/login" element={<Login />} />
+            <Route path="/register" element={<Register />} />
+            <Route path="/dashboard" element={<DashboardRedirect />} />
 
-          <Route
-            path="/donor"
-            element={
-              <ProtectedRoute role="donor">
-                <DonorDashboard />
-              </ProtectedRoute>
-            }
-          />
+            <Route
+              path="/donor"
+              element={
+                <ProtectedRoute role="donor">
+                  <DonorDashboard />
+                </ProtectedRoute>
+              }
+            />
 
-          <Route
-            path="/hospital"
-            element={
-              <ProtectedRoute role="hospital">
-                <HospitalDashboard />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/hospital/requests/new"
-            element={
-              <ProtectedRoute role="hospital">
-                <CreateRequest />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/hospital/requests/:id"
-            element={
-              <ProtectedRoute role="hospital">
-                <RequestStatus />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/hospital/requests/:id/donors"
-            element={
-              <ProtectedRoute role="hospital">
-                <MatchingDonors />
-              </ProtectedRoute>
-            }
-          />
+            <Route
+              path="/hospital"
+              element={
+                <ProtectedRoute role="hospital">
+                  <HospitalDashboard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/hospital/requests/new"
+              element={
+                <ProtectedRoute role="hospital">
+                  <CreateRequest />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/hospital/requests/:id"
+              element={
+                <ProtectedRoute role="hospital">
+                  <RequestStatus />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/hospital/requests/:id/donors"
+              element={
+                <ProtectedRoute role="hospital">
+                  <MatchingDonors />
+                </ProtectedRoute>
+              }
+            />
 
-          <Route
-            path="/admin"
-            element={
-              <ProtectedRoute role="admin">
-                <AdminDashboard />
-              </ProtectedRoute>
-            }
-          />
+            <Route
+              path="/admin"
+              element={
+                <ProtectedRoute role="admin">
+                  <AdminDashboard />
+                </ProtectedRoute>
+              }
+            />
 
-          <Route
-            path="/profile"
-            element={
-              <ProtectedRoute>
-                <Profile />
-              </ProtectedRoute>
-            }
-          />
+            <Route
+              path="/profile"
+              element={
+                <ProtectedRoute>
+                  <Profile />
+                </ProtectedRoute>
+              }
+            />
 
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-      </main>
-      <Footer />
-    </div>
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </main>
+        <Footer />
+      </div>
+    </ErrorBoundary>
   )
 }

@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { service } from '../services'
 import { BLOOD_GROUPS, compatibleDonorGroups } from '../lib/blood'
-import { URGENCY_LEVELS, URGENCY_META } from '../lib/constants'
+import { URGENCY_LEVELS, urgencyMeta } from '../lib/constants'
 import { Alert, PageHeader, SelectField, TextAreaField, TextField } from '../components/ui'
 
 const URGENCY_COPY = {
@@ -128,13 +128,13 @@ export default function CreateRequest() {
             >
               {URGENCY_LEVELS.map((level) => (
                 <option key={level} value={level}>
-                  {URGENCY_META[level].label}
+                  {urgencyMeta(level).label}
                 </option>
               ))}
             </SelectField>
           </div>
 
-          <div className={`rounded-xl border px-4 py-3 text-sm ${URGENCY_META[form.urgency].className}`}>
+          <div className={`rounded-xl border px-4 py-3 text-sm ${urgencyMeta(form.urgency).className}`}>
             {URGENCY_COPY[form.urgency]}
           </div>
 

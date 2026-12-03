@@ -1,4 +1,4 @@
-import { STATUS_META, URGENCY_META } from '../lib/constants'
+import { STATUS_META, urgencyMeta } from '../lib/constants'
 
 export function BloodBadge({ group, className = '' }) {
   return (
@@ -8,11 +8,12 @@ export function BloodBadge({ group, className = '' }) {
   )
 }
 
-export function UrgencyBadge({ level = 'low' }) {
-  const meta = URGENCY_META[level] || URGENCY_META.low
+export function UrgencyBadge({ level = 'normal' }) {
+  const meta = urgencyMeta(level)
+  const isCritical = level === 'critical' || level === 'high'
   return (
     <span className={`badge ${meta.className}`}>
-      {level === 'high' && <span aria-hidden="true">⚡</span>}
+      {isCritical && <span aria-hidden="true">⚡</span>}
       {meta.label} urgency
     </span>
   )

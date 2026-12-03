@@ -26,7 +26,7 @@ const createRequest = async (req, res, next) => {
     const {
       bloodGroup,
       units,
-      urgency = 'medium',
+      urgency = 'urgent',
       city,
       address,
       latitude,

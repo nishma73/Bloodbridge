@@ -204,7 +204,7 @@ async function main() {
     body: {
       bloodGroup: 'O+',
       unitsRequired: 3,
-      urgency: 'high',
+      urgency: 'critical',
       city: 'Bengaluru',
       latitude: 12.9299,
       longitude: 77.5824,

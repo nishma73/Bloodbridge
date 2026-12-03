@@ -6,6 +6,24 @@ export const URGENCY_META = {
   critical: { label: 'Critical', className: 'bg-primary/10 text-primary-dark border-primary/30', rank: 3 },
   urgent: { label: 'Urgent', className: 'bg-amber-100 text-amber-800 border-amber-200', rank: 2 },
   normal: { label: 'Normal', className: 'bg-slate-100 text-slate-700 border-slate-200', rank: 1 },
+  // Legacy aliases — records created before the vocabulary change (and the old
+  // backend) use low/medium/high. Rendering them must never crash the app.
+  high: { label: 'High', className: 'bg-primary/10 text-primary-dark border-primary/30', rank: 3 },
+  medium: { label: 'Medium', className: 'bg-amber-100 text-amber-800 border-amber-200', rank: 2 },
+  low: { label: 'Low', className: 'bg-slate-100 text-slate-700 border-slate-200', rank: 1 },
+}
+
+/**
+ * Always-safe lookup: known values return their meta, unknown values degrade
+ * to a neutral badge showing the raw level instead of throwing.
+ */
+export function urgencyMeta(level) {
+  if (URGENCY_META[level]) return URGENCY_META[level]
+  return {
+    label: level ? String(level) : 'Unknown',
+    className: 'bg-slate-100 text-slate-700 border-slate-200',
+    rank: 0,
+  }
 }
 
 export const REQUEST_STATUSES = [
