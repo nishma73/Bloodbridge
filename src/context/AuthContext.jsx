@@ -44,7 +44,10 @@ export function AuthProvider({ children }) {
     async (patch) => {
       if (!user) throw new Error('Not signed in.')
       const updated = await service.profiles.update(user.uid, patch)
-      setUser(updated)
+      setUser((prev) => {
+        const merged = { ...(prev || {}), ...updated }
+        return merged
+      })
       return updated
     },
     [user],

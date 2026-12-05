@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { MotionConfig } from 'framer-motion'
 import Navbar from './components/Navbar'
 import Footer from './components/Footer'
 import ProtectedRoute from './components/ProtectedRoute'
@@ -7,6 +8,7 @@ import { PageLoader } from './components/ui'
 import { useAuth } from './context/AuthContext'
 
 import Home from './pages/Home'
+import HowItWorks from './pages/HowItWorks'
 import Login from './pages/Login'
 import Register from './pages/Register'
 import DonorDashboard from './pages/DonorDashboard'
@@ -37,80 +39,83 @@ function DashboardRedirect() {
 
 export default function App() {
   return (
-    <div className="flex min-h-screen flex-col">
-      <ScrollToTop />
-      <Navbar />
-      <main className="flex-1">
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Register />} />
-          <Route path="/dashboard" element={<DashboardRedirect />} />
+    <MotionConfig reducedMotion="user">
+      <div className="flex min-h-screen flex-col">
+        <ScrollToTop />
+        <Navbar />
+        <main className="flex-1">
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/how-it-works" element={<HowItWorks />} />
+            <Route path="/login" element={<Login />} />
+            <Route path="/register" element={<Register />} />
+            <Route path="/dashboard" element={<DashboardRedirect />} />
 
-          <Route
-            path="/donor"
-            element={
-              <ProtectedRoute role="donor">
-                <DonorDashboard />
-              </ProtectedRoute>
-            }
-          />
+            <Route
+              path="/donor"
+              element={
+                <ProtectedRoute role="donor">
+                  <DonorDashboard />
+                </ProtectedRoute>
+              }
+            />
 
-          <Route
-            path="/hospital"
-            element={
-              <ProtectedRoute role="hospital">
-                <HospitalDashboard />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/hospital/requests/new"
-            element={
-              <ProtectedRoute role="hospital">
-                <CreateRequest />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/hospital/requests/:id"
-            element={
-              <ProtectedRoute role="hospital">
-                <RequestStatus />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/hospital/requests/:id/donors"
-            element={
-              <ProtectedRoute role="hospital">
-                <MatchingDonors />
-              </ProtectedRoute>
-            }
-          />
+            <Route
+              path="/hospital"
+              element={
+                <ProtectedRoute role="hospital">
+                  <HospitalDashboard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/hospital/requests/new"
+              element={
+                <ProtectedRoute role="hospital">
+                  <CreateRequest />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/hospital/requests/:id"
+              element={
+                <ProtectedRoute role="hospital">
+                  <RequestStatus />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/hospital/requests/:id/donors"
+              element={
+                <ProtectedRoute role="hospital">
+                  <MatchingDonors />
+                </ProtectedRoute>
+              }
+            />
 
-          <Route
-            path="/admin"
-            element={
-              <ProtectedRoute role="admin">
-                <AdminDashboard />
-              </ProtectedRoute>
-            }
-          />
+            <Route
+              path="/admin"
+              element={
+                <ProtectedRoute role="admin">
+                  <AdminDashboard />
+                </ProtectedRoute>
+              }
+            />
 
-          <Route
-            path="/profile"
-            element={
-              <ProtectedRoute>
-                <Profile />
-              </ProtectedRoute>
-            }
-          />
+            <Route
+              path="/profile"
+              element={
+                <ProtectedRoute>
+                  <Profile />
+                </ProtectedRoute>
+              }
+            />
 
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-      </main>
-      <Footer />
-    </div>
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </main>
+        <Footer />
+      </div>
+    </MotionConfig>
   )
 }

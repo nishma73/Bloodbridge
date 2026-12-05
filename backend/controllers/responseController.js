@@ -54,22 +54,26 @@ const sendToDonors = async (req, res, next) => {
     const createdResponses = [];
     const validDonorUserIds = [];
 
-    for (const donorId of donorIds) {
+    for (const rawDonorId of donorIds) {
+      // Resolve donor profile whether passed User._id or DonorProfile._id
+      const donor = await DonorProfile.findOne({
+        $or: [{ user: rawDonorId }, { _id: rawDonorId }],
+      });
+      if (!donor) continue;
+
+      const resolvedUserId = donor.user;
+
       // Check if response already exists
       const existing = await DonationResponse.findOne({
         requestId: bloodRequest._id,
-        donorId,
+        donorId: resolvedUserId,
       });
 
       if (existing) continue;
 
-      // Find donor details
-      const donor = await DonorProfile.findOne({ user: donorId });
-      if (!donor) continue;
-
       const responseDoc = await DonationResponse.create({
         requestId: bloodRequest._id,
-        donorId,
+        donorId: resolvedUserId,
         hospitalId: bloodRequest.hospital,
         requestBloodGroup: bloodRequest.bloodGroup,
         hospitalName: bloodRequest.hospitalName,
@@ -81,7 +85,7 @@ const sendToDonors = async (req, res, next) => {
       });
 
       createdResponses.push(formatResponseOutput(responseDoc));
-      validDonorUserIds.push(donorId);
+      validDonorUserIds.push(resolvedUserId);
     }
 
     if (createdResponses.length > 0) {

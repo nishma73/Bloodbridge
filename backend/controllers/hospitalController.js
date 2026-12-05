@@ -10,6 +10,7 @@ const formatHospitalOutput = (profile) => {
     uid,
     id: obj._id.toString(),
     email,
+    role: 'hospital',
   };
 };
 

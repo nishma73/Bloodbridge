@@ -4,24 +4,60 @@ export default {
   theme: {
     extend: {
       colors: {
-        // Blood Bridge palette
-        navbar: '#7F1D1D', // Deep Red
+        // BloodBridge Healthcare Startup Palette
+        navbar: '#FFFFFF',
         primary: {
-          DEFAULT: '#DC2626', // Bright Red
-          dark: '#B91C1C',
-          light: '#EF4444',
+          DEFAULT: '#A61E32', // Primary Deep Crimson
+          dark: '#881627',
+          light: '#D94352', // Coral Red
         },
-        blush: '#FFF5F7', // Blush White (page background)
-        card: '#FFFFFF', // Pure White (dashboard cards)
-        heading: '#4C0519', // Dark Maroon (headings)
-        alert: '#FDE8EE', // Soft Pink (alerts)
-        ink: '#1F2937', // Main text
+        crimson: '#A61E32',
+        coral: '#D94352',
+        softpink: '#FFF1F2',
+        blush: '#F7F8FA', // Light Grey Canvas
+        surface: '#F7F8FA',
+        card: '#FFFFFF',
+        heading: '#263238', // Dark Charcoal
+        ink: '#263238',
+        alert: '#FFF1F2', // Soft Pink
+        success: {
+          DEFAULT: '#2E9B65', // Success Green
+          light: '#ECFDF5',
+        },
       },
       fontFamily: {
         sans: ['Inter', 'system-ui', 'Avenir', 'Helvetica', 'Arial', 'sans-serif'],
+        display: ['Plus Jakarta Sans', 'Inter', 'system-ui', 'sans-serif'],
       },
       boxShadow: {
-        card: '0 1px 3px rgba(76, 5, 25, 0.08), 0 8px 24px rgba(76, 5, 25, 0.06)',
+        card: '0 1px 2px rgba(38, 50, 56, 0.04), 0 8px 24px -4px rgba(38, 50, 56, 0.06)',
+        'card-hover': '0 4px 12px rgba(166, 30, 50, 0.08), 0 16px 32px -8px rgba(38, 50, 56, 0.1)',
+        glow: '0 10px 30px -5px rgba(166, 30, 50, 0.28)',
+      },
+      keyframes: {
+        floatSlow: {
+          '0%, 100%': { transform: 'translateY(0px)' },
+          '50%': { transform: 'translateY(-12px)' },
+        },
+        floatBubble: {
+          '0%': { transform: 'translateY(0px) scale(0.95)', opacity: '0.35' },
+          '50%': { transform: 'translateY(-18px) scale(1.05)', opacity: '0.75' },
+          '100%': { transform: 'translateY(-36px) scale(0.9)', opacity: '0' },
+        },
+        ecgPulse: {
+          '0%': { strokeDashoffset: '460' },
+          '100%': { strokeDashoffset: '0' },
+        },
+        softPulse: {
+          '0%, 100%': { transform: 'scale(1)', opacity: '0.6' },
+          '50%': { transform: 'scale(1.08)', opacity: '0.25' },
+        },
+      },
+      animation: {
+        'float-slow': 'floatSlow 5s ease-in-out infinite',
+        'float-bubble': 'floatBubble 4.2s ease-in-out infinite',
+        'ecg-pulse': 'ecgPulse 3.5s linear infinite',
+        'soft-pulse': 'softPulse 3.2s ease-in-out infinite',
       },
     },
   },

@@ -1,14 +1,28 @@
 export default function Logo({ className = '', showText = true, textClass = 'text-heading' }) {
   return (
-    <span className={`inline-flex items-center gap-2 ${className}`}>
-      <svg viewBox="0 0 32 32" className="h-7 w-7 shrink-0" aria-hidden="true">
+    <span className={`inline-flex items-center gap-2.5 ${className}`}>
+      <svg viewBox="0 0 36 36" className="h-8 w-8 shrink-0 drop-shadow-sm" aria-hidden="true">
+        <defs>
+          <linearGradient id="bbLogoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#D94352" />
+            <stop offset="100%" stopColor="#A61E32" />
+          </linearGradient>
+        </defs>
         <path
-          fill="#DC2626"
-          d="M16 2C16 2 6 13.2 6 20a10 10 0 0 0 20 0C26 13.2 16 2 16 2Z"
+          fill="url(#bbLogoGrad)"
+          d="M18 3C18 3 7 15.6 7 22.8a11 11 0 0 0 22 0C29 15.6 18 3 18 3Z"
         />
-        <path fill="#fff" opacity=".9" d="M12.5 19.5h3v-3h1v3h3v1h-3v3h-1v-3h-3z" />
+        <path
+          fill="#FFFFFF"
+          fillOpacity="0.94"
+          d="M16.25 17.5h3.5v3.5h3.5v3.5h-3.5V28h-3.5v-3.5h-3.5V21h3.5z"
+        />
       </svg>
-      {showText && <span className={`text-lg font-bold ${textClass}`}>Blood Bridge</span>}
+      {showText && (
+        <span className={`font-display text-lg font-extrabold tracking-tight ${textClass}`}>
+          Blood<span className="text-primary">Bridge</span>
+        </span>
+      )}
     </span>
   )
 }

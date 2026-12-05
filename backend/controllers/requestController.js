@@ -43,9 +43,13 @@ const createRequest = async (req, res, next) => {
     const resolvedCity =
       city || (hospitalProfile && hospitalProfile.city) || 'Bengaluru';
     const resolvedLat =
-      Number(latitude) || (hospitalProfile && hospitalProfile.latitude) || 12.9716;
+      latitude !== undefined && latitude !== null && latitude !== '' && !Number.isNaN(Number(latitude))
+        ? Number(latitude)
+        : (hospitalProfile && hospitalProfile.latitude) || 12.9716;
     const resolvedLon =
-      Number(longitude) || (hospitalProfile && hospitalProfile.longitude) || 77.5946;
+      longitude !== undefined && longitude !== null && longitude !== '' && !Number.isNaN(Number(longitude))
+        ? Number(longitude)
+        : (hospitalProfile && hospitalProfile.longitude) || 77.5946;
     const resolvedPhone =
       contactPhone || (hospitalProfile && hospitalProfile.phone) || '';
 

@@ -1,22 +1,47 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { motion, useReducedMotion } from 'framer-motion'
+import {
+  ArrowLeft,
+  Calendar,
+  Check,
+  CheckCircle2,
+  ClipboardCheck,
+  Clock,
+  Droplet,
+  Inbox,
+  MapPin,
+  Phone,
+  Search,
+  Send,
+  UserCheck,
+  XCircle,
+} from 'lucide-react'
 import { useToast } from '../context/ToastContext'
 import { service } from '../services'
 import { timeAgo, formatDate } from '../lib/constants'
 import { BloodBadge, StatusBadge, UrgencyBadge } from '../components/Badges'
-import { Alert, EmptyState, PageHeader, PageLoader } from '../components/ui'
+import { Alert, EmptyState, PageHeader } from '../components/ui'
+import { AnimatedCounter, DashboardSkeleton, PageTransition } from '../components/MotionPrimitives'
 
 const FLOW = ['pending', 'sent', 'accepted', 'completed']
 const FLOW_LABELS = {
-  pending: 'Request created',
-  sent: 'Requests sent to donors',
-  accepted: 'Donor accepted',
-  completed: 'Donation completed',
+  pending: 'Request Created',
+  sent: 'Requests Sent to Donors',
+  accepted: 'Donor Accepted',
+  completed: 'Donation Completed',
+}
+const FLOW_ICONS = {
+  pending: ClipboardCheck,
+  sent: Send,
+  accepted: UserCheck,
+  completed: CheckCircle2,
 }
 
 export default function RequestStatus() {
   const { id } = useParams()
   const toast = useToast()
+  const reduced = useReducedMotion()
 
   const [request, setRequest] = useState(null)
   const [responses, setResponses] = useState([])
@@ -89,13 +114,13 @@ export default function RequestStatus() {
     }
   }
 
-  if (loading) return <PageLoader label="Loading request status…" />
+  if (loading) return <DashboardSkeleton cards={4} />
 
   if (!request) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-12">
         <EmptyState
-          icon="🔍"
+          icon={Search}
           title="Request not found"
           message="This blood request may have been removed."
           action={
@@ -109,167 +134,273 @@ export default function RequestStatus() {
   }
 
   const terminal = ['completed', 'cancelled'].includes(request.status)
+  const progressPercent =
+    request.status === 'cancelled' ? 0 : Math.round((currentStep / (FLOW.length - 1)) * 100)
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8">
-      <PageHeader
-        title="Request status"
-        subtitle={`Tracking a ${request.bloodGroup} request for ${request.units} unit(s).`}
-        actions={
-          <>
-            <Link to="/hospital" className="btn-outline">
-              Back
-            </Link>
-            {!terminal && (
-              <Link to={`/hospital/requests/${request.id}/donors`} className="btn-primary">
-                Find more donors
+    <PageTransition>
+      <div className="mx-auto max-w-5xl px-4 py-8">
+        <PageHeader
+          title="Request tracking"
+          subtitle={`Tracking a ${request.bloodGroup} request for ${request.units} unit(s).`}
+          actions={
+            <>
+              <Link to="/hospital" className="btn-outline">
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                Back
               </Link>
-            )}
-          </>
-        }
-      />
+              {!terminal && (
+                <Link to={`/hospital/requests/${request.id}/donors`} className="btn-primary">
+                  <Search className="h-4 w-4" aria-hidden="true" />
+                  Find more donors
+                </Link>
+              )}
+            </>
+          }
+        />
 
-      {/* Summary */}
-      <div className="card mb-5 p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <BloodBadge group={request.bloodGroup} className="text-sm" />
-            <UrgencyBadge level={request.urgency} />
-            <StatusBadge status={request.status} />
+        {/* Summary card */}
+        <div className="card mb-6 p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <BloodBadge group={request.bloodGroup} className="px-3 py-1 text-sm" />
+              <UrgencyBadge level={request.urgency} />
+              <StatusBadge status={request.status} />
+            </div>
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400">
+              <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+              Posted {timeAgo(request.createdAt)}
+            </span>
           </div>
-          <span className="text-sm text-gray-500">Posted {timeAgo(request.createdAt)}</span>
+
+          <dl className="mt-5 grid gap-4 border-t border-slate-100 pt-4 sm:grid-cols-4">
+            {[
+              { icon: Droplet, label: 'Units needed', value: request.units },
+              { icon: MapPin, label: 'Location', value: request.city || '—' },
+              { icon: Search, label: 'Search radius', value: `${request.radiusKm || '—'} km` },
+              {
+                icon: Calendar,
+                label: 'Needed by',
+                value: request.requiredBy ? formatDate(request.requiredBy) : '—',
+              },
+            ].map((item) => {
+              const IconComp = item.icon
+              return (
+                <div key={item.label}>
+                  <dt className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                    <IconComp className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                    {item.label}
+                  </dt>
+                  <dd className="mt-1 text-sm font-bold text-heading">{item.value}</dd>
+                </div>
+              )
+            })}
+          </dl>
+
+          {request.notes && (
+            <p className="mt-4 rounded-xl border border-primary/10 bg-softpink/60 px-4 py-3 text-sm text-heading">
+              {request.notes}
+            </p>
+          )}
         </div>
 
-        <dl className="mt-4 grid gap-4 sm:grid-cols-4">
+        {/* Animated Progress Timeline */}
+        <div className="card mb-6 p-6">
+          <div className="mb-6 flex items-center justify-between">
+            <h2 className="section-title">Progress timeline</h2>
+            <span className="text-xs font-bold text-primary">{progressPercent}% complete</span>
+          </div>
+
+          <div className="relative">
+            {/* Background track (desktop) */}
+            <div
+              className="pointer-events-none absolute left-8 right-8 top-5 hidden h-1 rounded-full bg-slate-100 sm:block"
+              aria-hidden="true"
+            >
+              <motion.div
+                initial={reduced ? false : { width: 0 }}
+                animate={{ width: `${progressPercent}%` }}
+                transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+                className="h-full rounded-full bg-gradient-to-r from-primary via-coral to-success"
+              />
+            </div>
+
+            <ol className="relative grid gap-5 sm:grid-cols-4">
+              {FLOW.map((step, index) => {
+                const done = index <= currentStep && request.status !== 'cancelled'
+                const active = index === currentStep && request.status !== 'cancelled'
+                const IconComp = FLOW_ICONS[step]
+                const isCompletedStep = step === 'completed' && done
+
+                return (
+                  <li key={step} className="flex items-center gap-3.5 sm:flex-col sm:items-center sm:text-center">
+                    <motion.span
+                      initial={reduced ? false : { scale: 0.85, opacity: 0 }}
+                      animate={{ scale: 1, opacity: 1 }}
+                      transition={{ duration: 0.3, delay: index * 0.08 }}
+                      className={`relative z-10 flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 text-sm font-bold transition-all ${
+                        isCompletedStep
+                          ? 'border-success bg-success text-white shadow-sm'
+                          : done
+                            ? 'border-primary bg-primary text-white shadow-glow'
+                            : 'border-slate-200 bg-white text-slate-400'
+                      }`}
+                    >
+                      {done && index < currentStep ? (
+                        <Check className="h-5 w-5 stroke-[2.5]" aria-hidden="true" />
+                      ) : (
+                        <IconComp className="h-4 w-4" aria-hidden="true" />
+                      )}
+                      {active && !isCompletedStep && !reduced && (
+                        <span className="absolute inset-0 animate-ping rounded-full bg-primary/30" />
+                      )}
+                    </motion.span>
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                        Step {index + 1}
+                      </p>
+                      <p
+                        className={`text-sm ${
+                          active
+                            ? 'font-bold text-primary'
+                            : done
+                              ? 'font-semibold text-heading'
+                              : 'text-slate-400'
+                        }`}
+                      >
+                        {FLOW_LABELS[step]}
+                      </p>
+                    </div>
+                  </li>
+                )
+              })}
+            </ol>
+          </div>
+
+          {request.status === 'cancelled' && (
+            <Alert tone="error" className="mt-5">
+              This request was cancelled.
+            </Alert>
+          )}
+          {request.status === 'declined' && (
+            <Alert tone="warning" className="mt-5">
+              All contacted donors declined this request. Try widening the radius or contacting more
+              donors.
+            </Alert>
+          )}
+        </div>
+
+        {/* Colour-coded Response Counts */}
+        <div className="mb-6 grid grid-cols-2 gap-3.5 sm:grid-cols-5">
           {[
-            { label: 'Units needed', value: request.units },
-            { label: 'Location', value: request.city || '—' },
-            { label: 'Search radius', value: `${request.radiusKm || '—'} km` },
-            { label: 'Needed by', value: request.requiredBy ? formatDate(request.requiredBy) : '—' },
+            {
+              label: 'Sent',
+              value: summary.total,
+              tone: 'border-slate-200 bg-white text-heading',
+              badge: 'text-slate-500',
+            },
+            {
+              label: 'Awaiting',
+              value: summary.awaiting,
+              tone: 'border-amber-200/80 bg-amber-50/70 text-amber-800',
+              badge: 'text-amber-700',
+            },
+            {
+              label: 'Accepted',
+              value: summary.accepted,
+              tone: 'border-emerald-200/80 bg-emerald-50/70 text-success',
+              badge: 'text-success',
+            },
+            {
+              label: 'Declined',
+              value: summary.declined,
+              tone: 'border-rose-200/80 bg-rose-50/70 text-rose-700',
+              badge: 'text-rose-600',
+            },
+            {
+              label: 'Completed',
+              value: summary.completed,
+              tone: 'border-primary/20 bg-softpink/80 text-primary',
+              badge: 'text-primary',
+            },
           ].map((item) => (
-            <div key={item.label}>
-              <dt className="text-xs uppercase tracking-wide text-gray-500">{item.label}</dt>
-              <dd className="mt-0.5 text-sm font-semibold text-ink">{item.value}</dd>
+            <div key={item.label} className={`rounded-2xl border p-4 text-center shadow-card ${item.tone}`}>
+              <p className="font-display text-2xl font-extrabold">
+                <AnimatedCounter value={item.value} />
+              </p>
+              <p className={`mt-1 text-[11px] font-bold uppercase tracking-wider ${item.badge}`}>
+                {item.label}
+              </p>
             </div>
           ))}
-        </dl>
+        </div>
 
-        {request.notes && (
-          <p className="mt-4 rounded-lg bg-blush px-3 py-2 text-sm text-gray-600">{request.notes}</p>
-        )}
-      </div>
-
-      {/* Progress timeline */}
-      <div className="card mb-5 p-5">
-        <h2 className="section-title mb-4">Progress</h2>
-        <ol className="grid gap-3 sm:grid-cols-4">
-          {FLOW.map((step, index) => {
-            const done = index <= currentStep && !(request.status === 'cancelled')
-            const active = index === currentStep
-            return (
-              <li key={step} className="flex items-center gap-3 sm:flex-col sm:items-start">
-                <span
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
-                    done ? 'bg-primary text-white' : 'bg-slate-200 text-slate-500'
-                  }`}
+        {/* Donor responses */}
+        <section>
+          <h2 className="section-title mb-3">Donor responses</h2>
+          {responses.length === 0 ? (
+            <EmptyState
+              icon={Inbox}
+              title="No donors contacted yet"
+              message="Find compatible donors and send them a donation request."
+              action={
+                <Link to={`/hospital/requests/${request.id}/donors`} className="btn-primary">
+                  <Search className="h-4 w-4" aria-hidden="true" />
+                  Find donors
+                </Link>
+              }
+            />
+          ) : (
+            <div className="card divide-y divide-slate-100 overflow-hidden">
+              {responses.map((response) => (
+                <div
+                  key={response.id}
+                  className="flex flex-col gap-3 p-4 transition hover:bg-surface/60 sm:flex-row sm:items-center sm:justify-between"
                 >
-                  {done ? '✓' : index + 1}
-                </span>
-                <span className={`text-sm ${active ? 'font-semibold text-heading' : 'text-gray-500'}`}>
-                  {FLOW_LABELS[step]}
-                </span>
-              </li>
-            )
-          })}
-        </ol>
-
-        {request.status === 'cancelled' && (
-          <Alert tone="error" className="mt-4">
-            This request was cancelled.
-          </Alert>
-        )}
-        {request.status === 'declined' && (
-          <Alert tone="warning" className="mt-4">
-            All contacted donors declined this request. Try widening the radius or contacting more donors.
-          </Alert>
-        )}
-      </div>
-
-      {/* Response counts */}
-      <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-5">
-        {[
-          { label: 'Sent', value: summary.total },
-          { label: 'Awaiting', value: summary.awaiting },
-          { label: 'Accepted', value: summary.accepted },
-          { label: 'Declined', value: summary.declined },
-          { label: 'Completed', value: summary.completed },
-        ].map((item) => (
-          <div key={item.label} className="card p-3 text-center">
-            <p className="text-xl font-bold text-heading">{item.value}</p>
-            <p className="text-[11px] uppercase tracking-wide text-gray-500">{item.label}</p>
-          </div>
-        ))}
-      </div>
-
-      {/* Donor responses */}
-      <section>
-        <h2 className="section-title mb-3">Donor responses</h2>
-        {responses.length === 0 ? (
-          <EmptyState
-            icon="📨"
-            title="No donors contacted yet"
-            message="Find compatible donors and send them a donation request."
-            action={
-              <Link to={`/hospital/requests/${request.id}/donors`} className="btn-primary">
-                Find donors
-              </Link>
-            }
-          />
-        ) : (
-          <div className="card divide-y divide-black/5">
-            {responses.map((response) => (
-              <div
-                key={response.id}
-                className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="flex items-center gap-3">
-                  <BloodBadge group={response.donorBloodGroup} />
-                  <div>
-                    <p className="text-sm font-semibold text-heading">{response.donorName}</p>
-                    <p className="text-xs text-gray-500">
-                      {response.donorPhone || 'No phone'} · sent {timeAgo(response.createdAt)}
-                    </p>
-                    {response.message && (
-                      <p className="mt-1 text-xs italic text-gray-500">“{response.message}”</p>
+                  <div className="flex items-center gap-3">
+                    <BloodBadge group={response.donorBloodGroup} />
+                    <div>
+                      <p className="text-sm font-bold text-heading">{response.donorName}</p>
+                      <p className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500">
+                        <Phone className="h-3 w-3 text-slate-400" aria-hidden="true" />
+                        {response.donorPhone || 'No phone'} · sent {timeAgo(response.createdAt)}
+                      </p>
+                      {response.message && (
+                        <p className="mt-1.5 rounded-lg bg-surface px-2.5 py-1 text-xs italic text-slate-600">
+                          “{response.message}”
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <StatusBadge status={response.status} />
+                    {response.status === 'accepted' && (
+                      <button
+                        type="button"
+                        className="btn-success text-xs"
+                        onClick={() => markCompleted(response)}
+                        disabled={busy}
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        Mark completed
+                      </button>
                     )}
                   </div>
                 </div>
-                <div className="flex items-center gap-3">
-                  <StatusBadge status={response.status} />
-                  {response.status === 'accepted' && (
-                    <button
-                      type="button"
-                      className="btn-success"
-                      onClick={() => markCompleted(response)}
-                      disabled={busy}
-                    >
-                      Mark completed
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))}
+              ))}
+            </div>
+          )}
+        </section>
+
+        {!terminal && (
+          <div className="mt-8 flex justify-end">
+            <button type="button" className="btn-danger" onClick={cancelRequest} disabled={busy}>
+              <XCircle className="h-4 w-4" aria-hidden="true" />
+              Cancel request
+            </button>
           </div>
         )}
-      </section>
-
-      {!terminal && (
-        <div className="mt-8 flex justify-end">
-          <button type="button" className="btn-danger" onClick={cancelRequest} disabled={busy}>
-            Cancel request
-          </button>
-        </div>
-      )}
-    </div>
+      </div>
+    </PageTransition>
   )
 }

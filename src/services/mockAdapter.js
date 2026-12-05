@@ -163,6 +163,11 @@ export const mockAdapter = {
       }
       return delay(donors.map(publicUser))
     },
+
+    async listHospitals() {
+      const hospitals = getDb().users.filter((u) => u.role === 'hospital')
+      return delay(hospitals.map(publicUser))
+    },
   },
 
   // ----- Blood requests ----------------------------------------------------

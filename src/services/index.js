@@ -65,6 +65,7 @@ export const service = {
     update: call('profiles', 'update'),
     setAvailability: call('profiles', 'setAvailability'),
     listDonors: call('profiles', 'listDonors'),
+    listHospitals: call('profiles', 'listHospitals'),
   },
 
   requests: {

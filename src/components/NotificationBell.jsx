@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { Bell, CheckCheck } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { service } from '../services'
 import { timeAgo } from '../lib/constants'
@@ -9,6 +11,7 @@ export default function NotificationBell() {
   const [open, setOpen] = useState(false)
   const [items, setItems] = useState([])
   const containerRef = useRef(null)
+  const reduced = useReducedMotion()
 
   const load = useCallback(async () => {
     if (!user) return
@@ -61,56 +64,68 @@ export default function NotificationBell() {
       <button
         type="button"
         onClick={toggle}
-        className="relative rounded-lg p-2 text-white/90 transition hover:bg-white/10"
+        className="relative rounded-xl p-2 text-heading/80 transition hover:bg-slate-100 hover:text-primary"
         aria-label={`Notifications${unread ? `, ${unread} unread` : ''}`}
       >
-        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M15 17h5l-1.4-1.4A2 2 0 0 1 18 14.2V11a6 6 0 1 0-12 0v3.2c0 .5-.2 1-.6 1.4L4 17h5m6 0a3 3 0 1 1-6 0"
-          />
-        </svg>
+        <Bell className="h-5 w-5" aria-hidden="true" />
         {unread > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-primary px-1 text-[11px] font-bold text-white ring-2 ring-navbar">
-            {unread > 9 ? '9+' : unread}
+          <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-white ring-2 ring-white">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-coral opacity-60" />
+            <span className="relative">{unread > 9 ? '9+' : unread}</span>
           </span>
         )}
       </button>
 
-      {open && (
-        <div className="absolute right-0 mt-2 w-80 overflow-hidden rounded-xl border border-black/5 bg-card text-ink shadow-card">
-          <div className="flex items-center justify-between border-b border-black/5 px-4 py-2.5">
-            <p className="text-sm font-semibold text-heading">Notifications</p>
-            {unread > 0 && (
-              <button type="button" onClick={markAllRead} className="text-xs font-medium text-primary-dark hover:underline">
-                Mark all read
-              </button>
-            )}
-          </div>
-          <div className="max-h-80 overflow-y-auto">
-            {items.length === 0 && (
-              <p className="px-4 py-6 text-center text-sm text-gray-500">You have no notifications yet.</p>
-            )}
-            {items.map((note) => (
-              <Link
-                key={note.id}
-                to={note.link || '#'}
-                onClick={() => openItem(note)}
-                className={`block border-b border-black/5 px-4 py-3 text-sm transition hover:bg-blush ${
-                  note.read ? '' : 'bg-alert/60'
-                }`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <p className="font-semibold text-heading">{note.title}</p>
-                  <span className="shrink-0 text-[11px] text-gray-400">{timeAgo(note.createdAt)}</span>
-                </div>
-                <p className="mt-0.5 text-gray-600">{note.body}</p>
-              </Link>
-            ))}
-          </div>
-        </div>
-      )}
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={reduced ? false : { opacity: 0, y: 6, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={reduced ? undefined : { opacity: 0, y: 4, scale: 0.97 }}
+            transition={{ duration: 0.16, ease: 'easeOut' }}
+            className="absolute right-0 mt-2 w-80 overflow-hidden rounded-2xl border border-slate-200/80 bg-white text-ink shadow-card-hover"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+              <p className="text-sm font-bold text-heading">Notifications</p>
+              {unread > 0 && (
+                <button
+                  type="button"
+                  onClick={markAllRead}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                >
+                  <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                  Mark all read
+                </button>
+              )}
+            </div>
+            <div className="max-h-80 overflow-y-auto">
+              {items.length === 0 && (
+                <p className="px-4 py-8 text-center text-sm text-slate-500">
+                  You have no notifications yet.
+                </p>
+              )}
+              {items.map((note) => (
+                <Link
+                  key={note.id}
+                  to={note.link || '#'}
+                  onClick={() => openItem(note)}
+                  className={`block border-b border-slate-100 px-4 py-3 text-sm transition hover:bg-surface ${
+                    note.read ? '' : 'bg-softpink/65'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="font-semibold text-heading">{note.title}</p>
+                    <span className="shrink-0 text-[11px] text-slate-400">
+                      {timeAgo(note.createdAt)}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-xs leading-relaxed text-slate-600">{note.body}</p>
+                </Link>
+              ))}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   )
 }

@@ -12,6 +12,7 @@ const formatDonorOutput = (profile, user = null) => {
     uid,
     id: donorObj._id.toString(),
     email,
+    role: 'donor',
   };
 };
 

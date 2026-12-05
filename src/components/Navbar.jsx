@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { LayoutDashboard, LogOut, Menu, User, X } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import Logo from './Logo'
 import NotificationBell from './NotificationBell'
@@ -8,12 +10,15 @@ export default function Navbar() {
   const { user, logout, isDonor, isHospital, isAdmin } = useAuth()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
+  const reduced = useReducedMotion()
 
   const dashboardPath = isDonor ? '/donor' : isHospital ? '/hospital' : isAdmin ? '/admin' : '/'
 
   const navLinkClass = ({ isActive }) =>
-    `rounded-lg px-3 py-2 text-sm font-medium transition ${
-      isActive ? 'bg-white/15 text-white' : 'text-white/80 hover:bg-white/10 hover:text-white'
+    `rounded-xl px-3.5 py-2 text-sm font-semibold transition-all duration-150 ${
+      isActive
+        ? 'bg-softpink text-primary'
+        : 'text-heading/80 hover:bg-slate-100 hover:text-heading'
     }`
 
   const handleLogout = async () => {
@@ -25,10 +30,10 @@ export default function Navbar() {
   const close = () => setOpen(false)
 
   return (
-    <header className="sticky top-0 z-40 bg-navbar text-white shadow-md">
+    <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/90 text-heading backdrop-blur-md">
       <nav className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
-        <Link to="/" className="flex items-center gap-2" onClick={close}>
-          <Logo textClass="text-white" />
+        <Link to="/" className="flex items-center gap-2 transition hover:opacity-90" onClick={close}>
+          <Logo />
         </Link>
 
         {/* Desktop links */}
@@ -36,9 +41,9 @@ export default function Navbar() {
           <NavLink to="/" end className={navLinkClass}>
             Home
           </NavLink>
-          <a href="/#how-it-works" className="rounded-lg px-3 py-2 text-sm font-medium text-white/80 transition hover:bg-white/10 hover:text-white">
+          <NavLink to="/how-it-works" className={navLinkClass}>
             How it works
-          </a>
+          </NavLink>
           {user && (
             <NavLink to={dashboardPath} className={navLinkClass}>
               {isAdmin ? 'Admin Console' : 'Dashboard'}
@@ -47,95 +52,114 @@ export default function Navbar() {
         </div>
 
         {/* Desktop actions */}
-        <div className="hidden items-center gap-2 md:flex">
+        <div className="hidden items-center gap-2.5 md:flex">
           {user ? (
             <>
               <NotificationBell />
-              <span className="hidden max-w-[10rem] truncate text-sm text-white/80 lg:inline">
+              <div className="h-5 w-px bg-slate-200" aria-hidden="true" />
+              <span className="hidden max-w-[10rem] truncate text-sm font-medium text-slate-600 md:inline">
                 {user.name || user.hospitalName || (isAdmin ? 'Admin' : 'User')}
               </span>
               {!isAdmin && (
-                <Link to="/profile" className="btn-outline bg-white/10 text-white hover:bg-white/20">
+                <Link to="/profile" className="btn-outline py-2 text-xs">
+                  <User className="h-3.5 w-3.5" aria-hidden="true" />
                   Profile
                 </Link>
               )}
-              <button type="button" onClick={handleLogout} className="btn-ghost text-white hover:bg-white/10">
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="btn-ghost py-2 text-xs text-slate-600 hover:text-primary"
+              >
+                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                 Log out
               </button>
             </>
           ) : (
             <>
-              <Link to="/login" className="btn-ghost text-white hover:bg-white/10">
+              <Link to="/login" className="btn-ghost">
                 Login
               </Link>
-              <Link to="/register" className="btn bg-primary text-white hover:bg-primary-dark">
-                Register
+              <Link to="/register" className="btn-primary">
+                Get Started
               </Link>
             </>
           )}
         </div>
 
         {/* Mobile toggle */}
-        <div className="flex items-center gap-1 md:hidden">
+        <div className="flex items-center gap-1.5 md:hidden">
           {user && <NotificationBell />}
           <button
             type="button"
             onClick={() => setOpen((o) => !o)}
-            className="rounded-lg p-2 hover:bg-white/10"
+            className="rounded-xl p-2 text-heading transition hover:bg-slate-100"
             aria-label="Toggle navigation menu"
             aria-expanded={open}
           >
-            <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2">
-              {open ? (
-                <path strokeLinecap="round" d="M6 6l12 12M18 6L6 18" />
-              ) : (
-                <path strokeLinecap="round" d="M4 7h16M4 12h16M4 17h16" />
-              )}
-            </svg>
+            {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
         </div>
       </nav>
 
       {/* Mobile panel */}
-      {open && (
-        <div className="border-t border-white/10 px-4 pb-4 md:hidden">
-          <div className="flex flex-col gap-1 pt-3">
-            <NavLink to="/" end className={navLinkClass} onClick={close}>
-              Home
-            </NavLink>
-            {user && (
-              <NavLink to={dashboardPath} className={navLinkClass} onClick={close}>
-                {isAdmin ? 'Admin Console' : 'Dashboard'}
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={reduced ? false : { height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={reduced ? undefined : { height: 0, opacity: 0 }}
+            transition={{ duration: 0.2, ease: 'easeOut' }}
+            className="overflow-hidden border-t border-slate-100 bg-white px-4 pb-4 md:hidden"
+          >
+            <div className="flex flex-col gap-1 pt-3">
+              <NavLink to="/" end className={navLinkClass} onClick={close}>
+                Home
               </NavLink>
-            )}
-            {user ? (
-              <>
-                {!isAdmin && (
-                  <NavLink to="/profile" className={navLinkClass} onClick={close}>
-                    Profile
-                  </NavLink>
-                )}
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="rounded-lg px-3 py-2 text-left text-sm font-medium text-white/80 transition hover:bg-white/10"
-                >
-                  Log out
-                </button>
-              </>
-            ) : (
-              <>
-                <NavLink to="/login" className={navLinkClass} onClick={close}>
-                  Login
+              <NavLink to="/how-it-works" className={navLinkClass} onClick={close}>
+                How it works
+              </NavLink>
+              {user && (
+                <NavLink to={dashboardPath} className={navLinkClass} onClick={close}>
+                  <span className="inline-flex items-center gap-2">
+                    <LayoutDashboard className="h-4 w-4" aria-hidden="true" />
+                    {isAdmin ? 'Admin Console' : 'Dashboard'}
+                  </span>
                 </NavLink>
-                <NavLink to="/register" className={navLinkClass} onClick={close}>
-                  Register
-                </NavLink>
-              </>
-            )}
-          </div>
-        </div>
-      )}
+              )}
+              {user ? (
+                <>
+                  {!isAdmin && (
+                    <NavLink to="/profile" className={navLinkClass} onClick={close}>
+                      <span className="inline-flex items-center gap-2">
+                        <User className="h-4 w-4" aria-hidden="true" />
+                        Profile
+                      </span>
+                    </NavLink>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="flex items-center gap-2 rounded-xl px-3.5 py-2 text-left text-sm font-semibold text-rose-600 transition hover:bg-softpink"
+                  >
+                    <LogOut className="h-4 w-4" aria-hidden="true" />
+                    Log out
+                  </button>
+                </>
+              ) : (
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  <Link to="/login" className="btn-outline" onClick={close}>
+                    Login
+                  </Link>
+                  <Link to="/register" className="btn-primary" onClick={close}>
+                    Register
+                  </Link>
+                </div>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </header>
   )
 }

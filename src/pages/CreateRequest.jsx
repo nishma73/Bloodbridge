@@ -1,11 +1,14 @@
 import { useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { ArrowLeft, ArrowRight, Calendar, Droplet, MapPin, ShieldAlert } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { service } from '../services'
 import { BLOOD_GROUPS, compatibleDonorGroups } from '../lib/blood'
 import { URGENCY_LEVELS, URGENCY_META } from '../lib/constants'
 import { Alert, PageHeader, SelectField, TextAreaField, TextField } from '../components/ui'
+import { PageTransition } from '../components/MotionPrimitives'
+import LocationPicker from '../components/LocationPicker'
 
 const URGENCY_COPY = {
   low: 'Routine — stock replenishment or elective procedures.',
@@ -23,6 +26,7 @@ export default function CreateRequest() {
     units: 1,
     urgency: 'medium',
     city: user.city || '',
+    address: user.address || user.city || '',
     latitude: user.latitude ?? 12.9716,
     longitude: user.longitude ?? 77.5946,
     radiusKm: 25,
@@ -30,9 +34,25 @@ export default function CreateRequest() {
     notes: '',
   })
   const [error, setError] = useState('')
+  const [locationError, setLocationError] = useState('')
   const [busy, setBusy] = useState(false)
 
   const update = (key) => (event) => setForm((f) => ({ ...f, [key]: event.target.value }))
+
+  const handleLocationChange = ({ latitude, longitude, city, address }) => {
+    setLocationError('')
+    setForm((f) => ({
+      ...f,
+      latitude: latitude ?? f.latitude,
+      longitude: longitude ?? f.longitude,
+      city: city !== undefined ? city : f.city,
+      address: address !== undefined ? address : f.address,
+    }))
+  }
+
+  const handleRadiusChange = (radiusKm) => {
+    setForm((f) => ({ ...f, radiusKm }))
+  }
 
   const compatible = useMemo(
     () => compatibleDonorGroups(form.bloodGroup),
@@ -42,10 +62,19 @@ export default function CreateRequest() {
   const handleSubmit = async (event) => {
     event.preventDefault()
     setError('')
+    setLocationError('')
 
     const units = Number(form.units)
     if (!units || units < 1) {
       setError('Please enter at least 1 unit.')
+      return
+    }
+
+    const resolvedCity = (form.city || form.address || '').trim()
+    if (!resolvedCity) {
+      const msg = 'Please select or enter a hospital location.'
+      setLocationError(msg)
+      setError(msg)
       return
     }
 
@@ -57,7 +86,8 @@ export default function CreateRequest() {
         bloodGroup: form.bloodGroup,
         units,
         urgency: form.urgency,
-        city: form.city.trim(),
+        city: resolvedCity,
+        address: (form.address || resolvedCity).trim(),
         latitude: Number(form.latitude),
         longitude: Number(form.longitude),
         radiusKm: Number(form.radiusKm) || 25,
@@ -74,130 +104,146 @@ export default function CreateRequest() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8">
-      <PageHeader
-        title="Create a blood request"
-        subtitle="Provide the details below. The matching engine will surface compatible, available donors."
-      />
+    <PageTransition>
+      <div className="mx-auto max-w-3xl px-4 py-8">
+        <PageHeader
+          title="Create a blood request"
+          subtitle="Provide the clinical requirements below. Our matching engine will surface compatible, available donors."
+          actions={
+            <Link to="/hospital" className="btn-outline">
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              Back to dashboard
+            </Link>
+          }
+        />
 
-      <div className="card p-6">
-        {error && (
-          <Alert tone="error" className="mb-4">
-            {error}
-          </Alert>
-        )}
+        <div className="card p-6 sm:p-8">
+          {error && (
+            <Alert tone="error" className="mb-5">
+              {error}
+            </Alert>
+          )}
 
-        <form onSubmit={handleSubmit} className="space-y-5">
-          <div className="grid gap-4 sm:grid-cols-3">
-            <SelectField
-              id="bloodGroup"
-              label="Required blood group"
-              required
-              value={form.bloodGroup}
-              onChange={update('bloodGroup')}
+          <form onSubmit={handleSubmit} className="space-y-6">
+            {/* Core Requirement */}
+            <div>
+              <h2 className="mb-3 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-slate-400">
+                <Droplet className="h-4 w-4 text-primary" aria-hidden="true" />
+                Blood Requirement
+              </h2>
+              <div className="grid gap-4 sm:grid-cols-3">
+                <SelectField
+                  id="bloodGroup"
+                  label="Required blood group"
+                  required
+                  value={form.bloodGroup}
+                  onChange={update('bloodGroup')}
+                >
+                  {BLOOD_GROUPS.map((group) => (
+                    <option key={group} value={group}>
+                      {group}
+                    </option>
+                  ))}
+                </SelectField>
+                <TextField
+                  id="units"
+                  type="number"
+                  min="1"
+                  label="Number of units"
+                  required
+                  value={form.units}
+                  onChange={update('units')}
+                />
+                <SelectField
+                  id="urgency"
+                  label="Urgency level"
+                  required
+                  value={form.urgency}
+                  onChange={update('urgency')}
+                >
+                  {URGENCY_LEVELS.map((level) => (
+                    <option key={level} value={level}>
+                      {URGENCY_META[level].label}
+                    </option>
+                  ))}
+                </SelectField>
+              </div>
+            </div>
+
+            <div
+              className={`flex items-center gap-2.5 rounded-xl border px-4 py-3 text-sm font-medium ${
+                URGENCY_META[form.urgency].className
+              }`}
             >
-              {BLOOD_GROUPS.map((group) => (
-                <option key={group} value={group}>
-                  {group}
-                </option>
-              ))}
-            </SelectField>
-            <TextField
-              id="units"
-              type="number"
-              min="1"
-              label="Number of units"
-              required
-              value={form.units}
-              onChange={update('units')}
-            />
-            <SelectField
-              id="urgency"
-              label="Urgency level"
-              required
-              value={form.urgency}
-              onChange={update('urgency')}
-            >
-              {URGENCY_LEVELS.map((level) => (
-                <option key={level} value={level}>
-                  {URGENCY_META[level].label}
-                </option>
-              ))}
-            </SelectField>
-          </div>
+              <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{URGENCY_COPY[form.urgency]}</span>
+            </div>
 
-          <div className={`rounded-xl border px-4 py-3 text-sm ${URGENCY_META[form.urgency].className}`}>
-            {URGENCY_COPY[form.urgency]}
-          </div>
+            <div className="rounded-2xl border border-primary/15 bg-softpink/70 p-4">
+              <p className="text-xs font-bold uppercase tracking-wider text-primary">
+                Compatible Donor Blood Groups for {form.bloodGroup}
+              </p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {compatible.map((g) => (
+                  <span
+                    key={g}
+                    className="rounded-lg border border-primary/20 bg-white px-2.5 py-1 font-display text-xs font-bold text-primary shadow-sm"
+                  >
+                    {g}
+                  </span>
+                ))}
+              </div>
+            </div>
 
-          <Alert tone="info">
-            <strong>Compatible donor groups for {form.bloodGroup}:</strong>{' '}
-            {compatible.join(', ')}
-          </Alert>
+            {/* Location Picker & Radius Slider */}
+            <div>
+              <h2 className="mb-3 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-slate-400">
+                <MapPin className="h-4 w-4 text-primary" aria-hidden="true" />
+                Hospital Location & Search Radius
+              </h2>
+              <LocationPicker
+                city={form.city}
+                address={form.address}
+                latitude={form.latitude}
+                longitude={form.longitude}
+                radiusKm={form.radiusKm}
+                onLocationChange={handleLocationChange}
+                onRadiusChange={handleRadiusChange}
+                error={locationError}
+              />
+            </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <TextField
-              id="city"
-              label="Hospital location"
-              value={form.city}
-              onChange={update('city')}
-              placeholder="MG Road, Bengaluru"
-            />
-            <TextField
-              id="requiredBy"
-              type="datetime-local"
-              label="Needed by (optional)"
-              value={form.requiredBy}
-              onChange={update('requiredBy')}
-            />
-          </div>
+            {/* Required By & Notes */}
+            <div className="grid gap-4">
+              <TextField
+                id="requiredBy"
+                type="datetime-local"
+                icon={Calendar}
+                label="Needed by (optional)"
+                value={form.requiredBy}
+                onChange={update('requiredBy')}
+              />
+              <TextAreaField
+                id="notes"
+                label="Additional requirements"
+                placeholder="e.g. Trauma case in ICU. Platelet-friendly donors preferred."
+                value={form.notes}
+                onChange={update('notes')}
+              />
+            </div>
 
-          <div className="grid gap-4 sm:grid-cols-3">
-            <TextField
-              id="latitude"
-              type="number"
-              step="0.00001"
-              label="Latitude"
-              value={form.latitude}
-              onChange={update('latitude')}
-            />
-            <TextField
-              id="longitude"
-              type="number"
-              step="0.00001"
-              label="Longitude"
-              value={form.longitude}
-              onChange={update('longitude')}
-            />
-            <TextField
-              id="radiusKm"
-              type="number"
-              min="1"
-              label="Search radius (km)"
-              hint="How far to look for donors."
-              value={form.radiusKm}
-              onChange={update('radiusKm')}
-            />
-          </div>
-
-          <TextAreaField
-            id="notes"
-            label="Additional requirements"
-            placeholder="e.g. Trauma case in ICU. Platelet-friendly donors preferred."
-            value={form.notes}
-            onChange={update('notes')}
-          />
-
-          <div className="flex flex-wrap justify-end gap-2">
-            <button type="button" className="btn-ghost" onClick={() => navigate('/hospital')}>
-              Cancel
-            </button>
-            <button type="submit" className="btn-primary" disabled={busy}>
-              {busy ? 'Creating…' : 'Create request & find donors'}
-            </button>
-          </div>
-        </form>
+            <div className="flex flex-wrap justify-end gap-3 border-t border-slate-100 pt-5">
+              <button type="button" className="btn-ghost" onClick={() => navigate('/hospital')}>
+                Cancel
+              </button>
+              <button type="submit" className="btn-primary px-6" disabled={busy}>
+                {busy ? 'Creating…' : 'Create request & find donors'}
+                {!busy && <ArrowRight className="h-4 w-4" aria-hidden="true" />}
+              </button>
+            </div>
+          </form>
+        </div>
       </div>
-    </div>
+    </PageTransition>
   )
 }

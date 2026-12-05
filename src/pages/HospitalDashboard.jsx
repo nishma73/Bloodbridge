@@ -1,11 +1,29 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import {
+  Activity,
+  ArrowRight,
+  Building2,
+  CheckCircle2,
+  Droplet,
+  FileBadge2,
+  HeartHandshake,
+  History,
+  Inbox,
+  MapPin,
+  Phone,
+  Plus,
+  Search,
+  User,
+  Zap,
+} from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { service } from '../services'
 import { timeAgo } from '../lib/constants'
 import { BloodBadge, StatusBadge, UrgencyBadge, VerifiedBadge } from '../components/Badges'
-import { Alert, EmptyState, PageHeader, PageLoader, Stat } from '../components/ui'
+import { Alert, EmptyState, PageHeader, Stat } from '../components/ui'
+import { DashboardSkeleton, FadeInSection, PageTransition } from '../components/MotionPrimitives'
 
 export default function HospitalDashboard() {
   const { user } = useAuth()
@@ -75,183 +93,245 @@ export default function HospitalDashboard() {
     }
   }
 
-  if (loading) return <PageLoader label="Loading your requests…" />
+  if (loading) return <DashboardSkeleton cards={4} />
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8">
-      <PageHeader
-        title={user.hospitalName || 'Hospital dashboard'}
-        subtitle={user.address || user.city || 'Manage blood requests and donor responses.'}
-        actions={
-          <>
-            <Link to="/profile" className="btn-outline">
-              Hospital profile
-            </Link>
-            <Link to="/hospital/requests/new" className="btn-primary">
-              + New blood request
-            </Link>
-          </>
-        }
-      />
-
-      <div className="card mb-6 flex flex-wrap items-center justify-between gap-3 p-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <VerifiedBadge verified={user.verified} />
-          {user.registrationNumber && (
-            <span className="badge border-slate-200 bg-slate-50 text-slate-600">
-              Reg. {user.registrationNumber}
-            </span>
-          )}
-          {user.contactPerson && (
-            <span className="badge border-slate-200 bg-slate-50 text-slate-600">
-              Contact: {user.contactPerson}
-            </span>
-          )}
-        </div>
-        <span className="text-sm text-gray-500">{user.phone || 'No phone on file'}</span>
-      </div>
-
-      {!user.verified && (
-        <Alert tone="warning" className="mb-6">
-          Your hospital profile is pending verification. Verified hospitals are prioritised and can
-          take part in full matching.
-        </Alert>
-      )}
-
-      <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Active requests" value={stats.active} tone={stats.active ? 'danger' : 'default'} />
-        <Stat label="Donor responses" value={stats.responses} />
-        <Stat label="Accepted donations" value={stats.accepted} tone="success" />
-        <Stat label="Units requested" value={stats.units} />
-      </div>
-
-      {/* Active requests */}
-      <section className="mb-8">
-        <h2 className="section-title mb-3">Active requests</h2>
-        {active.length === 0 ? (
-          <EmptyState
-            icon="🩸"
-            title="No active requests"
-            message="Create a blood request to find compatible donors near your hospital."
-            action={
-              <Link to="/hospital/requests/new" className="btn-primary">
-                Create blood request
+    <PageTransition>
+      <div className="mx-auto max-w-6xl px-4 py-8">
+        <PageHeader
+          title={user.hospitalName || 'Hospital dashboard'}
+          subtitle={user.address || user.city || 'Manage blood requests and donor responses.'}
+          actions={
+            <>
+              <Link to="/profile" className="btn-outline">
+                <Building2 className="h-4 w-4" aria-hidden="true" />
+                Hospital profile
               </Link>
-            }
+              <Link to="/hospital/requests/new" className="btn-primary">
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                New blood request
+              </Link>
+            </>
+          }
+        />
+
+        {/* Facility strip */}
+        <div className="card mb-6 flex flex-wrap items-center justify-between gap-3 p-4 sm:px-5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <VerifiedBadge verified={user.verified} />
+            {user.registrationNumber && (
+              <span className="badge border-slate-200 bg-slate-50 text-slate-600">
+                <FileBadge2 className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                Reg. {user.registrationNumber}
+              </span>
+            )}
+            {user.contactPerson && (
+              <span className="badge border-slate-200 bg-slate-50 text-slate-600">
+                <User className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                {user.contactPerson}
+              </span>
+            )}
+          </div>
+          <span className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500">
+            <Phone className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+            {user.phone || 'No phone on file'}
+          </span>
+        </div>
+
+        {!user.verified && (
+          <Alert tone="warning" className="mb-6">
+            Your hospital profile is pending verification. Verified hospitals are prioritised and can
+            take part in full matching.
+          </Alert>
+        )}
+
+        {/* Statistic cards */}
+        <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Stat
+            label="Active requests"
+            value={stats.active}
+            tone={stats.active ? 'danger' : 'default'}
+            icon={Activity}
           />
-        ) : (
-          <div className="grid gap-4 lg:grid-cols-2">
-            {active.map((request) => {
-              const summary = responseSummary(request.id)
-              const urgent = request.urgency === 'high'
-              return (
+          <Stat label="Donor responses" value={stats.responses} icon={Inbox} />
+          <Stat
+            label="Accepted donations"
+            value={stats.accepted}
+            tone="success"
+            icon={CheckCircle2}
+          />
+          <Stat label="Units requested" value={stats.units} icon={Droplet} />
+        </div>
+
+        {/* Active requests */}
+        <section className="mb-10">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="section-title">Active requests</h2>
+            <span className="text-xs font-semibold text-slate-400">
+              {active.length} active
+            </span>
+          </div>
+
+          {active.length === 0 ? (
+            <EmptyState
+              icon={Droplet}
+              title="No active requests"
+              message="Create a blood request to find compatible donors near your hospital."
+              action={
+                <Link to="/hospital/requests/new" className="btn-primary">
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  Create blood request
+                </Link>
+              }
+            />
+          ) : (
+            <div className="grid gap-5 lg:grid-cols-2">
+              {active.map((request, idx) => {
+                const summary = responseSummary(request.id)
+                const urgent = request.urgency === 'high'
+                return (
+                  <FadeInSection key={request.id} delay={idx * 0.05}>
+                    <div
+                      className={`card-hover flex h-full flex-col justify-between p-5 ${
+                        urgent ? 'border-primary/30 ring-2 ring-primary/15' : ''
+                      }`}
+                    >
+                      <div>
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-3">
+                            <BloodBadge group={request.bloodGroup} className="px-3 py-1 text-sm" />
+                            <div>
+                              <p className="text-sm font-bold text-heading">
+                                {request.units} unit{request.units > 1 ? 's' : ''} needed
+                              </p>
+                              <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500">
+                                <MapPin className="h-3 w-3" aria-hidden="true" />
+                                {request.city} · Posted {timeAgo(request.createdAt)}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="flex flex-col items-end gap-1.5">
+                            <StatusBadge status={request.status} />
+                            <UrgencyBadge level={request.urgency} />
+                          </div>
+                        </div>
+
+                        {urgent && (
+                          <p className="mt-3.5 flex items-center gap-1.5 rounded-xl border border-primary/15 bg-softpink px-3 py-2 text-xs font-semibold text-primary">
+                            <Zap className="h-3.5 w-3.5 fill-primary" aria-hidden="true" />
+                            High urgency — prioritise donor outreach.
+                          </p>
+                        )}
+
+                        <div className="mt-4 grid grid-cols-4 gap-2 text-center">
+                          {[
+                            { label: 'Sent', value: summary.total, color: 'text-heading' },
+                            { label: 'Awaiting', value: summary.awaiting, color: 'text-amber-700' },
+                            { label: 'Accepted', value: summary.accepted, color: 'text-success' },
+                            { label: 'Declined', value: summary.declined, color: 'text-rose-600' },
+                          ].map((item) => (
+                            <div
+                              key={item.label}
+                              className="rounded-xl border border-slate-100 bg-surface py-2.5"
+                            >
+                              <p className={`font-display text-lg font-extrabold ${item.color}`}>
+                                {item.value}
+                              </p>
+                              <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                                {item.label}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="mt-5 flex flex-wrap gap-2.5 border-t border-slate-100 pt-4">
+                        <Link
+                          to={`/hospital/requests/${request.id}/donors`}
+                          className="btn-primary flex-1 sm:flex-none"
+                        >
+                          <Search className="h-4 w-4" aria-hidden="true" />
+                          Find donors
+                        </Link>
+                        <Link
+                          to={`/hospital/requests/${request.id}`}
+                          className="btn-outline flex-1 sm:flex-none"
+                        >
+                          Track status
+                          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                        </Link>
+                      </div>
+                    </div>
+                  </FadeInSection>
+                )
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* Recent donor responses */}
+        {recentResponses.length > 0 && (
+          <section className="mb-10">
+            <h2 className="section-title mb-3">Recent donor responses</h2>
+            <div className="card divide-y divide-slate-100 overflow-hidden">
+              {recentResponses.map((response) => (
+                <div
+                  key={response.id}
+                  className="flex items-center justify-between gap-3 p-4 transition hover:bg-surface/60"
+                >
+                  <div className="flex items-center gap-3">
+                    <BloodBadge group={response.donorBloodGroup} />
+                    <div>
+                      <p className="text-sm font-bold text-heading">{response.donorName}</p>
+                      <p className="text-xs text-slate-500">
+                        For {response.requestBloodGroup} · {timeAgo(response.createdAt)}
+                      </p>
+                    </div>
+                  </div>
+                  <StatusBadge status={response.status} />
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Previous requests */}
+        <section>
+          <h2 className="section-title mb-3">Previous requests</h2>
+          {previous.length === 0 ? (
+            <EmptyState
+              icon={History}
+              title="No past requests"
+              message="Completed and cancelled requests will appear here."
+            />
+          ) : (
+            <div className="card divide-y divide-slate-100 overflow-hidden">
+              {previous.map((request) => (
                 <div
                   key={request.id}
-                  className={`card p-5 ${urgent ? 'ring-2 ring-primary/40' : ''}`}
+                  className="flex flex-wrap items-center justify-between gap-3 p-4 transition hover:bg-surface/60"
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <BloodBadge group={request.bloodGroup} className="text-sm" />
-                      <div>
-                        <p className="text-sm font-semibold text-heading">
-                          {request.units} unit{request.units > 1 ? 's' : ''} · {request.city}
-                        </p>
-                        <p className="text-xs text-gray-500">Posted {timeAgo(request.createdAt)}</p>
-                      </div>
-                    </div>
-                    <div className="flex flex-col items-end gap-1">
-                      <StatusBadge status={request.status} />
-                      <UrgencyBadge level={request.urgency} />
+                  <div className="flex items-center gap-3">
+                    <BloodBadge group={request.bloodGroup} />
+                    <div>
+                      <p className="text-sm font-bold text-heading">
+                        {request.units} unit{request.units > 1 ? 's' : ''} · {request.city}
+                      </p>
+                      <p className="text-xs text-slate-500">Posted {timeAgo(request.createdAt)}</p>
                     </div>
                   </div>
-
-                  {urgent && (
-                    <p className="mt-3 rounded-lg bg-alert px-3 py-2 text-xs font-medium text-primary-dark">
-                      ⚡ High urgency — prioritise donor outreach.
-                    </p>
-                  )}
-
-                  <div className="mt-4 grid grid-cols-4 gap-2 text-center">
-                    {[
-                      { label: 'Sent', value: summary.total },
-                      { label: 'Awaiting', value: summary.awaiting },
-                      { label: 'Accepted', value: summary.accepted },
-                      { label: 'Declined', value: summary.declined },
-                    ].map((item) => (
-                      <div key={item.label} className="rounded-lg bg-blush py-2">
-                        <p className="text-lg font-bold text-heading">{item.value}</p>
-                        <p className="text-[11px] uppercase tracking-wide text-gray-500">{item.label}</p>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    <Link to={`/hospital/requests/${request.id}/donors`} className="btn-primary">
-                      Find donors
-                    </Link>
-                    <Link to={`/hospital/requests/${request.id}`} className="btn-outline">
-                      Track status
+                  <div className="flex items-center gap-3">
+                    <StatusBadge status={request.status} />
+                    <Link to={`/hospital/requests/${request.id}`} className="link text-sm">
+                      View
                     </Link>
                   </div>
                 </div>
-              )
-            })}
-          </div>
-        )}
-      </section>
-
-      {/* Recent donor responses */}
-      {recentResponses.length > 0 && (
-        <section className="mb-8">
-          <h2 className="section-title mb-3">Recent donor responses</h2>
-          <div className="card divide-y divide-black/5">
-            {recentResponses.map((response) => (
-              <div key={response.id} className="flex items-center justify-between gap-3 p-4">
-                <div className="flex items-center gap-3">
-                  <BloodBadge group={response.donorBloodGroup} />
-                  <div>
-                    <p className="text-sm font-semibold text-heading">{response.donorName}</p>
-                    <p className="text-xs text-gray-500">
-                      For {response.requestBloodGroup} · {timeAgo(response.createdAt)}
-                    </p>
-                  </div>
-                </div>
-                <StatusBadge status={response.status} />
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </section>
-      )}
-
-      {/* Previous requests */}
-      <section>
-        <h2 className="section-title mb-3">Previous requests</h2>
-        {previous.length === 0 ? (
-          <EmptyState icon="📚" title="No past requests" message="Completed and cancelled requests will appear here." />
-        ) : (
-          <div className="card divide-y divide-black/5">
-            {previous.map((request) => (
-              <div key={request.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
-                <div className="flex items-center gap-3">
-                  <BloodBadge group={request.bloodGroup} />
-                  <div>
-                    <p className="text-sm font-semibold text-heading">
-                      {request.units} unit{request.units > 1 ? 's' : ''} · {request.city}
-                    </p>
-                    <p className="text-xs text-gray-500">Posted {timeAgo(request.createdAt)}</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3">
-                  <StatusBadge status={request.status} />
-                  <Link to={`/hospital/requests/${request.id}`} className="link text-sm">
-                    View
-                  </Link>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-    </div>
+      </div>
+    </PageTransition>
   )
 }

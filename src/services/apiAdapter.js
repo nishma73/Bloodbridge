@@ -238,6 +238,7 @@ export const apiAdapter = {
         const merged = { ...currentUser, ...updated };
         setStoredUser(merged);
         notifyAuthListeners(merged);
+        return merged;
       }
       return updated;
     },
@@ -268,6 +269,17 @@ export const apiAdapter = {
 
       const qs = params.toString() ? `?${params.toString()}` : '';
       const res = await request(`/donors${qs}`);
+      return res.data || res;
+    },
+
+    async listHospitals(filters = {}) {
+      const params = new URLSearchParams();
+      if (filters.verifiedOnly) params.append('verifiedOnly', 'true');
+      if (filters.city) params.append('city', filters.city);
+      if (filters.search) params.append('search', filters.search);
+
+      const qs = params.toString() ? `?${params.toString()}` : '';
+      const res = await request(`/hospitals${qs}`);
       return res.data || res;
     },
   },
