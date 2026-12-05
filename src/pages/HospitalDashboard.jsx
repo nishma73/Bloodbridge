@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   Droplet,
   FileBadge2,
-  HeartHandshake,
   History,
   Inbox,
   MapPin,
@@ -31,6 +30,7 @@ export default function HospitalDashboard() {
 
   const [requests, setRequests] = useState([])
   const [responsesByRequest, setResponsesByRequest] = useState({})
+  const [responseFilter, setResponseFilter] = useState('all')
   const [loading, setLoading] = useState(true)
 
   const load = useCallback(async () => {
@@ -63,11 +63,11 @@ export default function HospitalDashboard() {
   )
 
   const active = useMemo(
-    () => requests.filter((r) => !['completed', 'cancelled'].includes(r.status)),
+    () => requests.filter((r) => !['completed', 'fulfilled', 'cancelled'].includes(r.status)),
     [requests],
   )
   const previous = useMemo(
-    () => requests.filter((r) => ['completed', 'cancelled'].includes(r.status)),
+    () => requests.filter((r) => ['completed', 'fulfilled', 'cancelled'].includes(r.status)),
     [requests],
   )
 
@@ -77,10 +77,13 @@ export default function HospitalDashboard() {
     return { active: active.length, responses: allResponses.length, accepted, units }
   }, [allResponses, requests, active])
 
-  const recentResponses = useMemo(
-    () => allResponses.slice(0, 5),
-    [allResponses],
-  )
+  const filteredResponses = useMemo(() => {
+    const list =
+      responseFilter === 'all'
+        ? allResponses
+        : allResponses.filter((r) => r.status === responseFilter)
+    return list.slice(0, 12)
+  }, [allResponses, responseFilter])
 
   const responseSummary = (requestId) => {
     const list = responsesByRequest[requestId] || []
@@ -188,7 +191,7 @@ export default function HospitalDashboard() {
             <div className="grid gap-5 lg:grid-cols-2">
               {active.map((request, idx) => {
                 const summary = responseSummary(request.id)
-                const urgent = request.urgency === 'high'
+                const urgent = request.urgency === 'critical' || request.urgency === 'high'
                 return (
                   <FadeInSection key={request.id} delay={idx * 0.05}>
                     <div
@@ -219,7 +222,7 @@ export default function HospitalDashboard() {
                         {urgent && (
                           <p className="mt-3.5 flex items-center gap-1.5 rounded-xl border border-primary/15 bg-softpink px-3 py-2 text-xs font-semibold text-primary">
                             <Zap className="h-3.5 w-3.5 fill-primary" aria-hidden="true" />
-                            High urgency — prioritise donor outreach.
+                            Critical urgency — prioritise donor outreach.
                           </p>
                         )}
 
@@ -269,28 +272,74 @@ export default function HospitalDashboard() {
           )}
         </section>
 
-        {/* Recent donor responses */}
-        {recentResponses.length > 0 && (
+        {/* Donor responses with filters */}
+        {allResponses.length > 0 && (
           <section className="mb-10">
-            <h2 className="section-title mb-3">Recent donor responses</h2>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <h2 className="section-title mb-0">Donor responses</h2>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { key: 'all', label: 'All' },
+                    { key: 'sent', label: 'Pending' },
+                    { key: 'accepted', label: 'Accepted' },
+                    { key: 'declined', label: 'Declined' },
+                    { key: 'completed', label: 'Completed' },
+                  ].map((tab) => (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => setResponseFilter(tab.key)}
+                      className={`badge border transition ${
+                        responseFilter === tab.key
+                          ? 'border-primary bg-softpink text-primary'
+                          : 'border-slate-200 bg-white text-slate-600 hover:bg-surface'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <span className="text-xs font-semibold text-slate-400">
+                {filteredResponses.length} response{filteredResponses.length !== 1 ? 's' : ''}
+              </span>
+            </div>
+
             <div className="card divide-y divide-slate-100 overflow-hidden">
-              {recentResponses.map((response) => (
-                <div
-                  key={response.id}
-                  className="flex items-center justify-between gap-3 p-4 transition hover:bg-surface/60"
-                >
-                  <div className="flex items-center gap-3">
-                    <BloodBadge group={response.donorBloodGroup} />
-                    <div>
-                      <p className="text-sm font-bold text-heading">{response.donorName}</p>
-                      <p className="text-xs text-slate-500">
-                        For {response.requestBloodGroup} · {timeAgo(response.createdAt)}
-                      </p>
+              {filteredResponses.length === 0 ? (
+                <p className="p-6 text-center text-sm text-slate-500">
+                  No donor responses match this filter.
+                </p>
+              ) : (
+                filteredResponses.map((response) => (
+                  <div
+                    key={response.id}
+                    className="flex flex-wrap items-center justify-between gap-3 p-4 transition hover:bg-surface/60"
+                  >
+                    <div className="flex items-center gap-3">
+                      <BloodBadge group={response.donorBloodGroup} />
+                      <div>
+                        <p className="text-sm font-bold text-heading">{response.donorName}</p>
+                        <p className="text-xs text-slate-500">
+                          For {response.requestBloodGroup} · {timeAgo(response.createdAt)}
+                        </p>
+                        {response.message && (
+                          <p className="mt-1 text-xs italic text-slate-500">“{response.message}”</p>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2.5">
+                      <StatusBadge status={response.status} />
+                      {response.status === 'accepted' && (
+                        <span className="text-xs font-semibold text-success">
+                          Awaiting donation
+                        </span>
+                      )}
                     </div>
                   </div>
-                  <StatusBadge status={response.status} />
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </section>
         )}

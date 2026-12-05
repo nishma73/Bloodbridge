@@ -8,6 +8,7 @@ import {
   Clock,
   Compass,
   Droplet,
+  HandHeart,
   History,
   Inbox,
   MapPin,
@@ -38,9 +39,11 @@ export default function DonorDashboard() {
 
   const [responses, setResponses] = useState([])
   const [openRequests, setOpenRequests] = useState([])
+  const [requestFilter, setRequestFilter] = useState('all')
   const [loading, setLoading] = useState(true)
   const [availabilityBusy, setAvailabilityBusy] = useState(false)
   const [busyId, setBusyId] = useState(null)
+  const [applyingId, setApplyingId] = useState(null)
   const [declineTarget, setDeclineTarget] = useState(null)
   const [declineMessage, setDeclineMessage] = useState('')
 
@@ -75,6 +78,14 @@ export default function DonorDashboard() {
     [responses],
   )
 
+  const filteredResponses = useMemo(
+    () =>
+      requestFilter === 'all'
+        ? responses
+        : responses.filter((r) => r.status === requestFilter),
+    [responses, requestFilter],
+  )
+
   const respondedIds = useMemo(() => new Set(responses.map((r) => r.requestId)), [responses])
 
   const nearby = useMemo(() => {
@@ -85,9 +96,14 @@ export default function DonorDashboard() {
         ...r,
         distanceKm: distanceKm(user.latitude, user.longitude, r.latitude, r.longitude),
       }))
-      .filter((r) => r.distanceKm === null || r.radiusKm == null || r.distanceKm <= r.radiusKm)
+      .filter((r) => r.distanceKm == null || r.radiusKm == null || r.distanceKm <= r.radiusKm)
       .sort((a, b) => (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity))
   }, [openRequests, respondedIds, user])
+
+  const incomingRequest = useCallback(
+    (response) => openRequests.find((r) => r.id === response.requestId) || null,
+    [openRequests],
+  )
 
   const toggleAvailability = async () => {
     if (availabilityBusy) return
@@ -128,6 +144,19 @@ export default function DonorDashboard() {
       toast.error(err.message || 'Could not decline the request.')
     } finally {
       setBusyId(null)
+    }
+  }
+
+  const applyToNearby = async (request) => {
+    setApplyingId(request.id)
+    try {
+      await service.requests.apply(request.id)
+      toast.success(`Volunteered for ${request.hospitalName}'s ${request.bloodGroup} request.`)
+      await load()
+    } catch (err) {
+      toast.error(err.message || 'Could not submit your volunteer offer.')
+    } finally {
+      setApplyingId(null)
     }
   }
 
@@ -234,66 +263,133 @@ export default function DonorDashboard() {
           </Alert>
         )}
 
-        {/* Pending requests */}
+        {/* Requests for you (filterable) */}
         <section className="mb-10">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="section-title">Requests for you</h2>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <h2 className="section-title mb-0">Requests for you</h2>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { key: 'all', label: 'All' },
+                  { key: 'sent', label: 'Pending' },
+                  { key: 'accepted', label: 'Accepted' },
+                  { key: 'declined', label: 'Rejected' },
+                  { key: 'completed', label: 'Completed' },
+                ].map((tab) => (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => setRequestFilter(tab.key)}
+                    className={`badge border transition ${
+                      requestFilter === tab.key
+                        ? 'border-primary bg-softpink text-primary'
+                        : 'border-slate-200 bg-white text-slate-600 hover:bg-surface'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            </div>
             <span className="text-xs font-semibold text-slate-400">
-              {pending.length} pending
+              {filteredResponses.length} response{filteredResponses.length !== 1 ? 's' : ''}
             </span>
           </div>
-          {pending.length === 0 ? (
+
+          {filteredResponses.length === 0 ? (
             <EmptyState
               icon={Inbox}
-              title="No pending requests"
+              title={requestFilter === 'all' ? 'No requests yet' : 'No responses in this view'}
               message="When a hospital sends you a donation request it will appear here for you to accept or decline."
             />
           ) : (
             <div className="grid gap-4 lg:grid-cols-2">
-              {pending.map((response, idx) => (
-                <FadeInSection key={response.id} delay={idx * 0.05}>
-                  <div className="card-hover flex h-full flex-col justify-between border-primary/20 p-5">
-                    <div>
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <h3 className="text-base font-bold text-heading">
-                            {response.hospitalName}
-                          </h3>
-                          <p className="mt-0.5 text-xs text-slate-500">
-                            Requested {timeAgo(response.createdAt)}
-                          </p>
+              {filteredResponses.map((response, idx) => {
+                const request = incomingRequest(response)
+                const dist = request
+                  ? distanceKm(user.latitude, user.longitude, request.latitude, request.longitude)
+                  : null
+
+                return (
+                  <FadeInSection key={response.id} delay={idx * 0.05}>
+                    <div className="card-hover flex h-full flex-col justify-between border-primary/20 p-5">
+                      <div>
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <h3 className="text-base font-bold text-heading">
+                              {response.hospitalName}
+                            </h3>
+                            <p className="mt-0.5 text-xs text-slate-500">
+                              {request
+                                ? request.address || request.city || 'Location not set'
+                                : `Requested ${timeAgo(response.createdAt)}`}
+                            </p>
+                          </div>
+                          <BloodBadge group={response.requestBloodGroup} className="px-3 py-1" />
                         </div>
-                        <BloodBadge group={response.requestBloodGroup} className="px-3 py-1" />
+
+                        {request && (
+                          <dl className="mt-4 grid gap-2 rounded-xl border border-slate-100 bg-surface/70 p-3 text-xs sm:grid-cols-2">
+                            <div className="flex justify-between gap-2">
+                              <dt className="text-slate-500">Units needed</dt>
+                              <dd className="font-bold text-heading">{request.units}</dd>
+                            </div>
+                            <div className="flex items-center justify-between gap-2">
+                              <dt className="text-slate-500">Urgency</dt>
+                              <dd>
+                                <UrgencyBadge level={request.urgency} />
+                              </dd>
+                            </div>
+                            <div className="flex justify-between gap-2">
+                              <dt className="text-slate-500">Your distance</dt>
+                              <dd className="font-bold text-heading">{formatDistance(dist)}</dd>
+                            </div>
+                            <div className="flex justify-between gap-2">
+                              <dt className="text-slate-500">Posted</dt>
+                              <dd className="font-medium text-heading">
+                                {timeAgo(request.createdAt)}
+                              </dd>
+                            </div>
+                          </dl>
+                        )}
+
+                        {response.message && (
+                          <p className="mt-3.5 rounded-xl border border-primary/10 bg-softpink/60 px-3.5 py-2.5 text-sm text-heading">
+                            “{response.message}”
+                          </p>
+                        )}
                       </div>
-                      {response.message && (
-                        <p className="mt-3.5 rounded-xl border border-primary/10 bg-softpink/60 px-3.5 py-2.5 text-sm text-heading">
-                          “{response.message}”
-                        </p>
-                      )}
+
+                      <div className="mt-5 flex flex-wrap items-center gap-2.5 border-t border-slate-100 pt-4">
+                        {response.status === 'sent' ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => accept(response)}
+                              disabled={busyId === response.id}
+                              className="btn-success flex-1 sm:flex-none"
+                            >
+                              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                              {busyId === response.id ? 'Saving…' : 'Accept Request'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeclineTarget(response)}
+                              disabled={busyId === response.id}
+                              className="btn-danger flex-1 sm:flex-none"
+                            >
+                              <X className="h-4 w-4" aria-hidden="true" />
+                              Decline
+                            </button>
+                          </>
+                        ) : (
+                          <StatusBadge status={response.status} />
+                        )}
+                      </div>
                     </div>
-                    <div className="mt-5 flex flex-wrap gap-2.5 border-t border-slate-100 pt-4">
-                      <button
-                        type="button"
-                        onClick={() => accept(response)}
-                        disabled={busyId === response.id}
-                        className="btn-success flex-1 sm:flex-none"
-                      >
-                        <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                        {busyId === response.id ? 'Saving…' : 'Accept Request'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDeclineTarget(response)}
-                        disabled={busyId === response.id}
-                        className="btn-danger flex-1 sm:flex-none"
-                      >
-                        <X className="h-4 w-4" aria-hidden="true" />
-                        Decline
-                      </button>
-                    </div>
-                  </div>
-                </FadeInSection>
-              ))}
+                  </FadeInSection>
+                )
+              })}
             </div>
           )}
         </section>
@@ -314,30 +410,43 @@ export default function DonorDashboard() {
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {nearby.map((request) => (
-                <div key={request.id} className="card-hover p-5">
-                  <div className="flex items-center justify-between gap-2">
-                    <BloodBadge group={request.bloodGroup} />
-                    <UrgencyBadge level={request.urgency} />
+                <div key={request.id} className="card-hover flex h-full flex-col justify-between p-5">
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <BloodBadge group={request.bloodGroup} />
+                      <UrgencyBadge level={request.urgency} />
+                    </div>
+                    <h3 className="mt-3.5 text-sm font-bold text-heading">{request.hospitalName}</h3>
+                    <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500">
+                      <MapPin className="h-3 w-3 text-primary" aria-hidden="true" />
+                      {request.city}
+                    </p>
+                    <dl className="mt-4 space-y-1.5 border-t border-slate-100 pt-3 text-xs text-slate-500">
+                      <div className="flex justify-between">
+                        <dt>Units needed</dt>
+                        <dd className="font-bold text-heading">{request.units}</dd>
+                      </div>
+                      <div className="flex justify-between">
+                        <dt>Distance</dt>
+                        <dd className="font-bold text-heading">{formatDistance(request.distanceKm)}</dd>
+                      </div>
+                      <div className="flex justify-between">
+                        <dt>Posted</dt>
+                        <dd className="font-medium text-ink">{timeAgo(request.createdAt)}</dd>
+                      </div>
+                    </dl>
                   </div>
-                  <h3 className="mt-3.5 text-sm font-bold text-heading">{request.hospitalName}</h3>
-                  <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500">
-                    <MapPin className="h-3 w-3 text-primary" aria-hidden="true" />
-                    {request.city}
-                  </p>
-                  <dl className="mt-4 space-y-1.5 border-t border-slate-100 pt-3 text-xs text-slate-500">
-                    <div className="flex justify-between">
-                      <dt>Units needed</dt>
-                      <dd className="font-bold text-heading">{request.units}</dd>
-                    </div>
-                    <div className="flex justify-between">
-                      <dt>Distance</dt>
-                      <dd className="font-bold text-heading">{formatDistance(request.distanceKm)}</dd>
-                    </div>
-                    <div className="flex justify-between">
-                      <dt>Posted</dt>
-                      <dd className="font-medium text-ink">{timeAgo(request.createdAt)}</dd>
-                    </div>
-                  </dl>
+                  <div className="mt-4 border-t border-slate-100 pt-3">
+                    <button
+                      type="button"
+                      onClick={() => applyToNearby(request)}
+                      disabled={applyingId === request.id}
+                      className="btn-outline w-full py-2 text-xs"
+                    >
+                      <HandHeart className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                      {applyingId === request.id ? 'Submitting…' : 'Volunteer to Donate'}
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>

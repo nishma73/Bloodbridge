@@ -4,7 +4,6 @@ import { Check, MapPin, Phone, Search, Send, ShieldCheck } from 'lucide-react'
 import { useToast } from '../context/ToastContext'
 import { service } from '../services'
 import { compatibleDonorGroups } from '../lib/blood'
-import { matchDonors } from '../lib/matching'
 import { formatDistance } from '../lib/geo'
 import { timeAgo } from '../lib/constants'
 import {
@@ -35,6 +34,7 @@ export default function MatchingDonors() {
   const [loading, setLoading] = useState(true)
   const [selected, setSelected] = useState(() => new Set())
   const [search, setSearch] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
   const [radiusKm, setRadiusKm] = useState(25)
   const [availableOnly, setAvailableOnly] = useState(true)
   const [verifiedOnly, setVerifiedOnly] = useState(true)
@@ -42,24 +42,37 @@ export default function MatchingDonors() {
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
 
+  // Debounce search input to avoid a backend fetch on every keystroke
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search), 400)
+    return () => clearTimeout(timer)
+  }, [search])
+
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const [req, allDonors, responses] = await Promise.all([
-        service.requests.get(id),
-        service.profiles.listDonors(),
+      const [matchResult, responses] = await Promise.all([
+        service.requests.getMatchingDonors(id, {
+          radiusKm: Number(radiusKm),
+          availableOnly,
+          verifiedOnly,
+          search: debouncedSearch,
+        }),
         service.responses.listForRequest(id),
       ])
-      setRequest(req)
-      setRadiusKm(req?.radiusKm ?? 25)
-      setDonors(allDonors)
+      setRequest(matchResult.request || matchResult)
+      setDonors(matchResult.matches || [])
       setExisting(responses)
+      // Sync radiusKm from the request on first load only
+      if (matchResult.request?.radiusKm && !radiusKm) {
+        setRadiusKm(matchResult.request.radiusKm)
+      }
     } catch (err) {
       toast.error(err.message || 'Could not load matching donors.')
     } finally {
       setLoading(false)
     }
-  }, [id, toast])
+  }, [id, radiusKm, availableOnly, verifiedOnly, debouncedSearch, toast])
 
   useEffect(() => {
     load()
@@ -67,22 +80,8 @@ export default function MatchingDonors() {
 
   const invitedIds = useMemo(() => new Set(existing.map((r) => r.donorId)), [existing])
 
-  const matched = useMemo(() => {
-    if (!request) return []
-    const rows = matchDonors(donors, request, {
-      radiusKm: Number(radiusKm),
-      availableOnly,
-      verifiedOnly,
-    })
-    if (!search.trim()) return rows
-    const q = search.toLowerCase()
-    return rows.filter(
-      (d) =>
-        (d.name || '').toLowerCase().includes(q) ||
-        (d.city || '').toLowerCase().includes(q) ||
-        (d.bloodGroup || '').toLowerCase().includes(q),
-    )
-  }, [donors, request, radiusKm, availableOnly, verifiedOnly, search])
+  // donors is already the filtered + scored result from the server
+  const matched = useMemo(() => donors, [donors])
 
   const toggle = (donorId) => {
     if (invitedIds.has(donorId)) return

@@ -33,6 +33,10 @@
     @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-ink placeholder-slate-400 transition-all duration-150 focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10;
   }
 
+  .input-embedded {
+    @apply w-full rounded-xl border border-rose-100 bg-softpink/40 px-3.5 py-2.5 text-sm text-ink placeholder-slate-400 shadow-none transition-all duration-150 focus:border-primary focus:bg-white focus:outline-none focus:ring-4 focus:ring-primary/10;
+  }
+
   .label {
     @apply mb-1.5 block text-sm font-semibold text-heading;
   }
@@ -76,6 +80,10 @@
   .muted {
     @apply text-sm text-slate-500;
   }
+}
+
+#how-it-works {
+  scroll-margin-top: 4.5rem;
 }
 
 @media (prefers-reduced-motion: reduce) {

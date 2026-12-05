@@ -22,7 +22,7 @@ const notifyDonorsOfRequest = async (donorUserIds, request) => {
       userId,
       title: 'New donation request',
       body: `${request.hospitalName} needs ${request.bloodGroup} blood${
-        request.urgency === 'high' ? ' urgently' : ''
+        request.urgency === 'critical' ? ' urgently' : ''
       }.`,
       link: '/donor',
     })
@@ -48,9 +48,19 @@ const notifyDonorOfCompletion = async ({ donorUserId, hospitalName }) => {
   });
 };
 
+const notifyHospitalOfDonorApplication = async ({ hospitalUserId, donorName, bloodGroup, requestBloodGroup }) => {
+  return createNotification({
+    userId: hospitalUserId,
+    title: 'Donor applied to your request',
+    body: `${donorName} (${bloodGroup}) has applied to your ${requestBloodGroup} blood request.`,
+    link: '/hospital',
+  });
+};
+
 module.exports = {
   createNotification,
   notifyDonorsOfRequest,
   notifyHospitalOfDonorResponse,
   notifyDonorOfCompletion,
+  notifyHospitalOfDonorApplication,
 };

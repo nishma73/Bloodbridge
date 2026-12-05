@@ -1,19 +1,19 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Calendar, Droplet, MapPin, ShieldAlert } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Building2, Calendar, Droplet, MapPin, ShieldAlert, User } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { service } from '../services'
 import { BLOOD_GROUPS, compatibleDonorGroups } from '../lib/blood'
-import { URGENCY_LEVELS, URGENCY_META } from '../lib/constants'
+import { URGENCY_LEVELS, urgencyMeta } from '../lib/constants'
 import { Alert, PageHeader, SelectField, TextAreaField, TextField } from '../components/ui'
 import { PageTransition } from '../components/MotionPrimitives'
 import LocationPicker from '../components/LocationPicker'
 
 const URGENCY_COPY = {
-  low: 'Routine — stock replenishment or elective procedures.',
-  medium: 'Needed soon — scheduled surgery or a stable patient.',
-  high: 'Emergency — critical patient requiring immediate attention.',
+  critical: 'Emergency — critical patient requiring immediate attention.',
+  urgent: 'Needed soon — scheduled surgery or a stable patient.',
+  normal: 'Routine — stock replenishment or elective procedures.',
 }
 
 export default function CreateRequest() {
@@ -24,7 +24,10 @@ export default function CreateRequest() {
   const [form, setForm] = useState({
     bloodGroup: 'O+',
     units: 1,
-    urgency: 'medium',
+    urgency: 'urgent',
+    hospitalName: user.hospitalName || '',
+    contactPerson: user.contactPerson || '',
+    contactPhone: user.phone || '',
     city: user.city || '',
     address: user.address || user.city || '',
     latitude: user.latitude ?? 12.9716,
@@ -82,7 +85,9 @@ export default function CreateRequest() {
     try {
       const created = await service.requests.create({
         hospitalId: user.uid,
-        hospitalName: user.hospitalName || 'Hospital',
+        hospitalName: (form.hospitalName || user.hospitalName || 'Hospital').trim(),
+        contactPerson: (form.contactPerson || user.contactPerson || '').trim(),
+        contactPhone: (form.contactPhone || user.phone || '').trim(),
         bloodGroup: form.bloodGroup,
         units,
         urgency: form.urgency,
@@ -163,7 +168,7 @@ export default function CreateRequest() {
                 >
                   {URGENCY_LEVELS.map((level) => (
                     <option key={level} value={level}>
-                      {URGENCY_META[level].label}
+                      {urgencyMeta(level).label}
                     </option>
                   ))}
                 </SelectField>
@@ -172,11 +177,11 @@ export default function CreateRequest() {
 
             <div
               className={`flex items-center gap-2.5 rounded-xl border px-4 py-3 text-sm font-medium ${
-                URGENCY_META[form.urgency].className
+                urgencyMeta(form.urgency).className
               }`}
             >
               <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>{URGENCY_COPY[form.urgency]}</span>
+              <span>{URGENCY_COPY[form.urgency] || URGENCY_COPY.urgent}</span>
             </div>
 
             <div className="rounded-2xl border border-primary/15 bg-softpink/70 p-4">
@@ -192,6 +197,32 @@ export default function CreateRequest() {
                     {g}
                   </span>
                 ))}
+              </div>
+            </div>
+
+            {/* Hospital Contact Details */}
+            <div>
+              <h2 className="mb-3 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-slate-400">
+                <Building2 className="h-4 w-4 text-primary" aria-hidden="true" />
+                Facility Contact Details
+              </h2>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <TextField
+                  id="hospitalName"
+                  icon={Building2}
+                  label="Hospital name"
+                  value={form.hospitalName}
+                  onChange={update('hospitalName')}
+                  placeholder="Sunrise Multispeciality Hospital"
+                />
+                <TextField
+                  id="contactPerson"
+                  icon={User}
+                  label="Contact person"
+                  value={form.contactPerson}
+                  onChange={update('contactPerson')}
+                  placeholder="Dr. Priya Menon"
+                />
               </div>
             </div>
 

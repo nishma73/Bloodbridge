@@ -79,11 +79,7 @@ export default function Register() {
       return
     }
     const check = validateIndianPhoneNumber(form.phone)
-    if (!check.isValid) {
-      setPhoneError(check.error)
-    } else {
-      setPhoneError('')
-    }
+    setPhoneError(check.isValid ? '' : check.error)
   }
 
   const useMyLocation = () => {
@@ -108,7 +104,6 @@ export default function Register() {
     event.preventDefault()
     setError('')
 
-    // 1. Validate Phone Number
     const phoneCheck = validateIndianPhoneNumber(form.phone)
     if (!phoneCheck.isValid) {
       setPhoneError(phoneCheck.error)
@@ -119,7 +114,6 @@ export default function Register() {
     }
     setPhoneError('')
 
-    // 2. Validate Password
     if (form.password.length < 6) {
       setError('Password must be at least 6 characters long.')
       return
@@ -185,7 +179,6 @@ export default function Register() {
             </p>
           </div>
 
-          {/* Role toggle */}
           <div className="mb-6 grid grid-cols-2 gap-2 rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-card">
             {[
               { key: 'donor', label: 'I am a Donor', icon: Heart },
@@ -334,7 +327,6 @@ export default function Register() {
                 />
               </div>
 
-              {/* Location */}
               <fieldset className="rounded-2xl border border-slate-200/80 bg-surface/70 p-4 sm:p-5">
                 <legend className="flex items-center gap-1.5 px-2 text-sm font-bold text-heading">
                   <MapPin className="h-4 w-4 text-primary" aria-hidden="true" />

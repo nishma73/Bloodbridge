@@ -1,11 +1,29 @@
 // Shared UI constants and small formatting helpers.
 
-export const URGENCY_LEVELS = ['low', 'medium', 'high']
+export const URGENCY_LEVELS = ['critical', 'urgent', 'normal']
 
 export const URGENCY_META = {
-  low: { label: 'Low', className: 'bg-slate-100 text-slate-700 border-slate-200', rank: 1 },
-  medium: { label: 'Medium', className: 'bg-amber-100 text-amber-800 border-amber-200', rank: 2 },
+  critical: { label: 'Critical', className: 'bg-primary/10 text-primary-dark border-primary/30', rank: 3 },
+  urgent: { label: 'Urgent', className: 'bg-amber-100 text-amber-800 border-amber-200', rank: 2 },
+  normal: { label: 'Normal', className: 'bg-slate-100 text-slate-700 border-slate-200', rank: 1 },
+  // Legacy aliases — records created before the vocabulary change (and the old
+  // backend) use low/medium/high. Rendering them must never crash the app.
   high: { label: 'High', className: 'bg-primary/10 text-primary-dark border-primary/30', rank: 3 },
+  medium: { label: 'Medium', className: 'bg-amber-100 text-amber-800 border-amber-200', rank: 2 },
+  low: { label: 'Low', className: 'bg-slate-100 text-slate-700 border-slate-200', rank: 1 },
+}
+
+/**
+ * Always-safe lookup: known values return their meta, unknown values degrade
+ * to a neutral badge showing the raw level instead of throwing.
+ */
+export function urgencyMeta(level) {
+  if (URGENCY_META[level]) return URGENCY_META[level]
+  return {
+    label: level ? String(level) : 'Unknown',
+    className: 'bg-slate-100 text-slate-700 border-slate-200',
+    rank: 0,
+  }
 }
 
 export const REQUEST_STATUSES = [
@@ -14,15 +32,17 @@ export const REQUEST_STATUSES = [
   'accepted',
   'declined',
   'completed',
+  'fulfilled',
   'cancelled',
 ]
 
 export const STATUS_META = {
-  pending: { label: 'Pending', className: 'bg-slate-100 text-slate-700 border-slate-200' },
-  sent: { label: 'Sent', className: 'bg-sky-100 text-sky-800 border-sky-200' },
-  accepted: { label: 'Accepted', className: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
-  declined: { label: 'Declined', className: 'bg-rose-100 text-rose-800 border-rose-200' },
+  pending:   { label: 'Pending',   className: 'bg-slate-100 text-slate-700 border-slate-200' },
+  sent:      { label: 'Sent',      className: 'bg-sky-100 text-sky-800 border-sky-200' },
+  accepted:  { label: 'Accepted',  className: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
+  declined:  { label: 'Declined',  className: 'bg-rose-100 text-rose-800 border-rose-200' },
   completed: { label: 'Completed', className: 'bg-violet-100 text-violet-800 border-violet-200' },
+  fulfilled: { label: 'Fulfilled', className: 'bg-teal-100 text-teal-800 border-teal-200' },
   cancelled: { label: 'Cancelled', className: 'bg-slate-200 text-slate-600 border-slate-300' },
 }
 

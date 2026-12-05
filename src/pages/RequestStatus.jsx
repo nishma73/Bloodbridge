@@ -21,7 +21,7 @@ import { useToast } from '../context/ToastContext'
 import { service } from '../services'
 import { timeAgo, formatDate } from '../lib/constants'
 import { BloodBadge, StatusBadge, UrgencyBadge } from '../components/Badges'
-import { Alert, EmptyState, PageHeader } from '../components/ui'
+import { Alert, EmptyState, Modal, PageHeader } from '../components/ui'
 import { AnimatedCounter, DashboardSkeleton, PageTransition } from '../components/MotionPrimitives'
 
 const FLOW = ['pending', 'sent', 'accepted', 'completed']
@@ -47,6 +47,7 @@ export default function RequestStatus() {
   const [responses, setResponses] = useState([])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
+  const [cancelConfirm, setCancelConfirm] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -73,6 +74,7 @@ export default function RequestStatus() {
     if (request.status === 'cancelled' || request.status === 'declined') {
       return request.status === 'declined' ? 2 : 0
     }
+    if (request.status === 'fulfilled') return FLOW.length - 1
     const index = FLOW.indexOf(request.status)
     return index === -1 ? 0 : index
   }, [request])
@@ -106,6 +108,7 @@ export default function RequestStatus() {
     try {
       await service.requests.update(request.id, { status: 'cancelled' })
       toast.info('Request cancelled.')
+      setCancelConfirm(false)
       await load()
     } catch (err) {
       toast.error(err.message || 'Could not cancel the request.')
@@ -133,7 +136,7 @@ export default function RequestStatus() {
     )
   }
 
-  const terminal = ['completed', 'cancelled'].includes(request.status)
+  const terminal = ['completed', 'fulfilled', 'cancelled'].includes(request.status)
   const progressPercent =
     request.status === 'cancelled' ? 0 : Math.round((currentStep / (FLOW.length - 1)) * 100)
 
@@ -212,7 +215,6 @@ export default function RequestStatus() {
           </div>
 
           <div className="relative">
-            {/* Background track (desktop) */}
             <div
               className="pointer-events-none absolute left-8 right-8 top-5 hidden h-1 rounded-full bg-slate-100 sm:block"
               aria-hidden="true"
@@ -394,12 +396,38 @@ export default function RequestStatus() {
 
         {!terminal && (
           <div className="mt-8 flex justify-end">
-            <button type="button" className="btn-danger" onClick={cancelRequest} disabled={busy}>
+            <button
+              type="button"
+              className="btn-danger"
+              onClick={() => setCancelConfirm(true)}
+              disabled={busy}
+            >
               <XCircle className="h-4 w-4" aria-hidden="true" />
               Cancel request
             </button>
           </div>
         )}
+
+        <Modal
+          open={cancelConfirm}
+          onClose={() => setCancelConfirm(false)}
+          title="Cancel this request?"
+          footer={
+            <>
+              <button type="button" className="btn-ghost" onClick={() => setCancelConfirm(false)}>
+                Keep request
+              </button>
+              <button type="button" className="btn-danger" onClick={cancelRequest} disabled={busy}>
+                {busy ? 'Cancelling…' : 'Yes, cancel'}
+              </button>
+            </>
+          }
+        >
+          <p className="text-sm text-slate-600">
+            This will stop new donors from being contacted and remove this request from active
+            matching. This cannot be undone.
+          </p>
+        </Modal>
       </div>
     </PageTransition>
   )

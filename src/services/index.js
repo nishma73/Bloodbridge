@@ -75,6 +75,8 @@ export const service = {
     get: call('requests', 'get'),
     update: call('requests', 'update'),
     remove: call('requests', 'remove'),
+    getMatchingDonors: call('requests', 'getMatchingDonors'),
+    apply: call('requests', 'apply'),
   },
 
   responses: {

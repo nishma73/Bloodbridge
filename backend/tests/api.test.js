@@ -216,7 +216,7 @@ test('Hospital can create a blood request and find matching donors', async () =>
     .send({
       bloodGroup: 'A+',
       units: 2,
-      urgency: 'high',
+      urgency: 'critical',
       city: 'Bengaluru',
       latitude: 12.9716,
       longitude: 77.5946,
@@ -228,7 +228,15 @@ test('Hospital can create a blood request and find matching donors', async () =>
   const requestId = createReqRes.body.id;
   assert.ok(requestId);
 
-  // 3. Match donors for this request
+  // 3. Verify GET /api/requests/hospital/:hospitalId returns the created request
+  const hospId = loginRes.body.uid;
+  const listRes = await request(app)
+    .get(`/api/requests/hospital/${hospId}`)
+    .set('Authorization', `Bearer ${hospitalToken}`);
+  assert.equal(listRes.status, 200);
+  assert.ok(listRes.body.data.some((r) => r.id === requestId));
+
+  // 4. Match donors for this request
   const matchRes = await request(app)
     .get(`/api/requests/${requestId}/matching-donors?availableOnly=true`)
     .set('Authorization', `Bearer ${hospitalToken}`);
@@ -269,7 +277,7 @@ test('End-to-end request dispatch, donor response, and completion', async () => 
     .send({
       bloodGroup: 'O-',
       units: 1,
-      urgency: 'high',
+      urgency: 'critical',
       city: 'Bengaluru',
       latitude: 12.9716,
       longitude: 77.5946,

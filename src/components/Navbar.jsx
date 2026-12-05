@@ -15,7 +15,7 @@ export default function Navbar() {
   const dashboardPath = isDonor ? '/donor' : isHospital ? '/hospital' : isAdmin ? '/admin' : '/'
 
   const navLinkClass = ({ isActive }) =>
-    `rounded-xl px-3.5 py-2 text-sm font-semibold transition-all duration-150 ${
+    `whitespace-nowrap rounded-xl px-3.5 py-2 text-sm font-semibold transition-all duration-150 ${
       isActive
         ? 'bg-softpink text-primary'
         : 'text-heading/80 hover:bg-slate-100 hover:text-heading'
@@ -69,7 +69,7 @@ export default function Navbar() {
               <button
                 type="button"
                 onClick={handleLogout}
-                className="btn-ghost py-2 text-xs text-slate-600 hover:text-primary"
+                className="btn-ghost whitespace-nowrap py-2 text-xs text-slate-600 hover:text-primary"
               >
                 <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                 Log out

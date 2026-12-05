@@ -211,7 +211,7 @@ export const firebaseAdapter = {
           userId: donorId,
           title: 'New donation request',
           body: `${request.hospitalName} needs ${request.bloodGroup} blood${
-            request.urgency === 'high' ? ' urgently' : ''
+            request.urgency === 'critical' ? ' urgently' : ''
           }.`,
           read: false,
           link: '/donor',

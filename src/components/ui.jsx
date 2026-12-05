@@ -138,7 +138,17 @@ export function Field({ label, htmlFor, hint, error, required, children }) {
   )
 }
 
-export function TextField({ label, hint, error, required, id, icon: Icon, type = 'text', ...props }) {
+export function TextField({
+  label,
+  hint,
+  error,
+  required,
+  id,
+  icon: Icon,
+  variant = 'default',
+  type = 'text',
+  ...props
+}) {
   const [showPassword, setShowPassword] = useState(false)
   const isPassword = type === 'password'
   const resolvedType = isPassword && showPassword ? 'text' : type
@@ -155,7 +165,9 @@ export function TextField({ label, hint, error, required, id, icon: Icon, type =
         <input
           id={id}
           type={resolvedType}
-          className={`input ${Icon ? 'pl-10' : ''} ${isPassword ? 'pr-10' : ''} ${
+          className={`${variant === 'embedded' ? 'input-embedded' : 'input'} ${
+            Icon ? 'pl-10' : ''
+          } ${isPassword ? 'pr-10' : ''} ${
             error ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-100' : ''
           }`}
           {...props}
@@ -184,11 +196,13 @@ export function PhoneField({
   error,
   hint,
   required,
+  variant = 'default',
   placeholder = '98765 43210',
   disabled = false,
   ...props
 }) {
-  // Extract strictly up to 10 digits
+  const embedded = variant === 'embedded'
+
   const extractDigits = (val) => {
     if (!val) return ''
     const str = String(val).trim()
@@ -198,7 +212,6 @@ export function PhoneField({
 
   const rawDigits = extractDigits(value)
 
-  // Prevent typing of any non-numeric character
   const handleKeyDown = (e) => {
     const allowedNavigationKeys = [
       'Backspace',
@@ -269,13 +282,14 @@ export function PhoneField({
   return (
     <Field label={label} htmlFor={id} hint={hint} error={error} required={required}>
       <div
-        className={`relative flex w-full items-center rounded-xl border bg-white transition-all duration-150 ${
+        className={`relative flex w-full items-center rounded-xl border transition-all duration-150 ${
           error
-            ? 'border-rose-400 ring-4 ring-rose-100'
-            : 'border-slate-200 focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/10'
+            ? 'border-rose-400 bg-white ring-4 ring-rose-100'
+            : embedded
+              ? 'border-rose-100 bg-softpink/40 focus-within:border-primary focus-within:bg-white focus-within:ring-4 focus-within:ring-primary/10'
+              : 'border-slate-200 bg-white focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/10'
         } ${disabled ? 'cursor-not-allowed bg-slate-100 opacity-60' : ''}`}
       >
-        {/* Country Code Prefix (+91) - Non-removable & Non-editable */}
         <span
           className="flex shrink-0 select-none items-center gap-1.5 rounded-l-xl border-r border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-semibold text-heading"
           title="Country code: India (+91)"
@@ -286,7 +300,6 @@ export function PhoneField({
           <span>+91</span>
         </span>
 
-        {/* 10-digit mobile number input */}
         <input
           id={id}
           type="tel"
@@ -321,20 +334,32 @@ export function PhoneField({
   )
 }
 
-export function SelectField({ label, hint, error, required, id, children, ...props }) {
+export function SelectField({ label, hint, error, required, id, variant = 'default', children, ...props }) {
   return (
     <Field label={label} htmlFor={id} hint={hint} error={error} required={required}>
-      <select id={id} className="input" {...props}>
+      <select
+        id={id}
+        className={`${variant === 'embedded' ? 'input-embedded' : 'input'} ${
+          error ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-100' : ''
+        }`}
+        {...props}
+      >
         {children}
       </select>
     </Field>
   )
 }
 
-export function TextAreaField({ label, hint, error, required, id, ...props }) {
+export function TextAreaField({ label, hint, error, required, id, variant = 'default', ...props }) {
   return (
     <Field label={label} htmlFor={id} hint={hint} error={error} required={required}>
-      <textarea id={id} className="input min-h-[96px] resize-y" {...props} />
+      <textarea
+        id={id}
+        className={`${variant === 'embedded' ? 'input-embedded' : 'input'} min-h-[96px] resize-y ${
+          error ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-100' : ''
+        }`}
+        {...props}
+      />
     </Field>
   )
 }
@@ -383,7 +408,7 @@ export function Modal({ open, onClose, title, children, footer }) {
             animate={{ opacity: 1 }}
             exit={reduced ? undefined : { opacity: 0 }}
             transition={{ duration: 0.18 }}
-            className="absolute inset-0 bg-heading/40 backdrop-blur-xs"
+            className="fixed inset-0 bg-heading/40 backdrop-blur-xs"
             onClick={onClose}
             aria-hidden="true"
           />

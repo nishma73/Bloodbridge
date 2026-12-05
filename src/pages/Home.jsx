@@ -138,7 +138,6 @@ export default function Home() {
     <PageTransition>
       {/* Hero Section */}
       <section className="relative overflow-hidden border-b border-slate-200/70 bg-gradient-to-br from-softpink via-white to-surface">
-        {/* Subtle decorative background accents */}
         <div
           className="pointer-events-none absolute -left-28 top-10 h-72 w-72 rounded-full bg-primary/10 blur-3xl"
           aria-hidden="true"
@@ -149,7 +148,6 @@ export default function Home() {
         />
 
         <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 py-14 sm:py-20 lg:grid-cols-12">
-          {/* Left Copy */}
           <div className="lg:col-span-6">
             <motion.div
               initial={reduced ? false : { opacity: 0, y: 12 }}
@@ -180,7 +178,6 @@ export default function Home() {
                 </Link>
               </div>
 
-              {/* Trust Strip */}
               <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-semibold text-slate-500">
                 <span className="inline-flex items-center gap-1.5">
                   <CheckCircle2 className="h-4 w-4 text-success" aria-hidden="true" />
@@ -198,12 +195,10 @@ export default function Home() {
             </motion.div>
           </div>
 
-          {/* Right Animated Blood Drop + Floating Live Stat Cards */}
           <div className="relative flex items-center justify-center lg:col-span-6">
             <div className="relative w-full max-w-[440px]">
               <BloodDropHeroGraphic />
 
-              {/* Floating Card 1: Registered Donors */}
               <motion.div
                 initial={reduced ? false : { opacity: 0, x: -16 }}
                 animate={{ opacity: 1, x: 0 }}
@@ -223,7 +218,6 @@ export default function Home() {
                 </div>
               </motion.div>
 
-              {/* Floating Card 2: Partner Hospitals */}
               <motion.div
                 initial={reduced ? false : { opacity: 0, x: 16 }}
                 animate={{ opacity: 1, x: 0 }}
@@ -247,7 +241,6 @@ export default function Home() {
                 </div>
               </motion.div>
 
-              {/* Floating Card 3: Active Requests */}
               <motion.div
                 initial={reduced ? false : { opacity: 0, y: 16 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -373,7 +366,6 @@ export default function Home() {
           </FadeInSection>
 
           <div className="relative mt-12">
-            {/* Connecting line on large screens */}
             <div
               className="pointer-events-none absolute left-10 right-10 top-10 hidden h-0.5 bg-gradient-to-r from-primary/30 via-coral/50 to-success/40 lg:block"
               aria-hidden="true"

@@ -1,5 +1,5 @@
 import { CheckCircle2, Clock, Droplet, Zap } from 'lucide-react'
-import { STATUS_META, URGENCY_META } from '../lib/constants'
+import { STATUS_META, urgencyMeta } from '../lib/constants'
 
 export function BloodBadge({ group, className = '' }) {
   return (
@@ -12,11 +12,12 @@ export function BloodBadge({ group, className = '' }) {
   )
 }
 
-export function UrgencyBadge({ level = 'low' }) {
-  const meta = URGENCY_META[level] || URGENCY_META.low
+export function UrgencyBadge({ level = 'normal' }) {
+  const meta = urgencyMeta(level)
+  const isCritical = level === 'critical' || level === 'high'
   return (
     <span className={`badge ${meta.className}`}>
-      {level === 'high' && <Zap className="h-3 w-3 fill-current" aria-hidden="true" />}
+      {isCritical && <Zap className="h-3 w-3 fill-current" aria-hidden="true" />}
       {meta.label} urgency
     </span>
   )
