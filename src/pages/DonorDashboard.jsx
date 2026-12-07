@@ -22,7 +22,7 @@ import { useToast } from '../context/ToastContext'
 import { service } from '../services'
 import { isCompatible } from '../lib/blood'
 import { distanceKm, formatDistance } from '../lib/geo'
-import { timeAgo } from '../lib/constants'
+import { timeAgo, formatDateTime } from '../lib/constants'
 import {
   AvailabilityBadge,
   BloodBadge,
@@ -361,7 +361,10 @@ export default function DonorDashboard() {
                       </div>
 
                       <div className="mt-5 flex flex-wrap items-center gap-2.5 border-t border-slate-100 pt-4">
-                        {response.status === 'sent' ? (
+                        {response.status === 'sent' &&
+                        request?.status !== 'expired' &&
+                        request?.status !== 'cancelled' &&
+                        request?.status !== 'completed' ? (
                           <>
                             <button
                               type="button"
@@ -383,7 +386,18 @@ export default function DonorDashboard() {
                             </button>
                           </>
                         ) : (
-                          <StatusBadge status={response.status} />
+                          <div className="flex flex-wrap items-center gap-2">
+                            <StatusBadge
+                              status={
+                                request?.status === 'expired' ? 'expired' : response.status
+                              }
+                            />
+                            {response.status === 'cancelled' && (
+                              <span className="text-xs text-slate-400">
+                                Request closed or expired
+                              </span>
+                            )}
+                          </div>
                         )}
                       </div>
                     </div>
@@ -434,6 +448,14 @@ export default function DonorDashboard() {
                         <dt>Posted</dt>
                         <dd className="font-medium text-ink">{timeAgo(request.createdAt)}</dd>
                       </div>
+                      {request.requiredBy && (
+                        <div className="flex justify-between">
+                          <dt>Needed by</dt>
+                          <dd className="font-semibold text-amber-700">
+                            {formatDateTime(request.requiredBy)}
+                          </dd>
+                        </div>
+                      )}
                     </dl>
                   </div>
                   <div className="mt-4 border-t border-slate-100 pt-3">

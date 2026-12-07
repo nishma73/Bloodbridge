@@ -1,12 +1,24 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Building2, Calendar, Droplet, MapPin, ShieldAlert, User } from 'lucide-react'
+import {
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  Building2,
+  Calendar,
+  Droplet,
+  ExternalLink,
+  MapPin,
+  ShieldAlert,
+  User,
+} from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { service } from '../services'
 import { BLOOD_GROUPS, compatibleDonorGroups } from '../lib/blood'
-import { URGENCY_LEVELS, urgencyMeta } from '../lib/constants'
-import { Alert, PageHeader, SelectField, TextAreaField, TextField } from '../components/ui'
+import { formatDateTime, timeAgo, URGENCY_LEVELS, urgencyMeta } from '../lib/constants'
+import { BloodBadge, StatusBadge, UrgencyBadge } from '../components/Badges'
+import { Alert, Modal, PageHeader, SelectField, TextAreaField, TextField } from '../components/ui'
 import { PageTransition } from '../components/MotionPrimitives'
 import LocationPicker from '../components/LocationPicker'
 
@@ -39,6 +51,7 @@ export default function CreateRequest() {
   const [error, setError] = useState('')
   const [locationError, setLocationError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [duplicateWarning, setDuplicateWarning] = useState(null) // { message, duplicates, payload }
 
   const update = (key) => (event) => setForm((f) => ({ ...f, [key]: event.target.value }))
 
@@ -81,27 +94,66 @@ export default function CreateRequest() {
       return
     }
 
+    let requiredByIso = null
+    if (form.requiredBy) {
+      const reqDate = new Date(form.requiredBy)
+      if (Number.isNaN(reqDate.getTime()) || reqDate.getTime() <= Date.now()) {
+        setError('Needed-by date and time must be in the future.')
+        return
+      }
+      requiredByIso = reqDate.toISOString()
+    }
+
+    const payload = {
+      hospitalId: user.uid,
+      hospitalName: (form.hospitalName || user.hospitalName || 'Hospital').trim(),
+      contactPerson: (form.contactPerson || user.contactPerson || '').trim(),
+      contactPhone: (form.contactPhone || user.phone || '').trim(),
+      bloodGroup: form.bloodGroup,
+      units,
+      urgency: form.urgency,
+      city: resolvedCity,
+      address: (form.address || resolvedCity).trim(),
+      latitude: Number(form.latitude),
+      longitude: Number(form.longitude),
+      radiusKm: Number(form.radiusKm) || 25,
+      notes: form.notes.trim(),
+      requiredBy: requiredByIso,
+    }
+
     setBusy(true)
     try {
-      const created = await service.requests.create({
-        hospitalId: user.uid,
-        hospitalName: (form.hospitalName || user.hospitalName || 'Hospital').trim(),
-        contactPerson: (form.contactPerson || user.contactPerson || '').trim(),
-        contactPhone: (form.contactPhone || user.phone || '').trim(),
-        bloodGroup: form.bloodGroup,
-        units,
-        urgency: form.urgency,
-        city: resolvedCity,
-        address: (form.address || resolvedCity).trim(),
-        latitude: Number(form.latitude),
-        longitude: Number(form.longitude),
-        radiusKm: Number(form.radiusKm) || 25,
-        notes: form.notes.trim(),
-        requiredBy: form.requiredBy ? new Date(form.requiredBy).toISOString() : null,
-      })
+      const created = await service.requests.create(payload)
       toast.success('Blood request created. Matching donors are ready to review.')
       navigate(`/hospital/requests/${created.id}/donors`)
     } catch (err) {
+      if (err.status === 409 && err.data?.code === 'DUPLICATE_REQUEST_WARNING') {
+        setDuplicateWarning({
+          message: err.message,
+          duplicates: err.data.duplicates || [],
+          payload,
+        })
+      } else {
+        setError(err.message || 'Could not create the request.')
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const confirmCreateDuplicate = async () => {
+    if (!duplicateWarning?.payload) return
+    setBusy(true)
+    try {
+      const created = await service.requests.create({
+        ...duplicateWarning.payload,
+        confirmDuplicate: true,
+      })
+      setDuplicateWarning(null)
+      toast.success('Separate blood request created. Matching donors are ready to review.')
+      navigate(`/hospital/requests/${created.id}/donors`)
+    } catch (err) {
+      setDuplicateWarning(null)
       setError(err.message || 'Could not create the request.')
     } finally {
       setBusy(false)
@@ -123,6 +175,12 @@ export default function CreateRequest() {
         />
 
         <div className="card p-6 sm:p-8">
+          {!user.verified && (
+            <Alert tone="warning" className="mb-5">
+              Your hospital account is awaiting administrator verification. Blood request submission
+              and donor matching are enabled after verification is approved.
+            </Alert>
+          )}
           {error && (
             <Alert tone="error" className="mb-5">
               {error}
@@ -267,13 +325,84 @@ export default function CreateRequest() {
               <button type="button" className="btn-ghost" onClick={() => navigate('/hospital')}>
                 Cancel
               </button>
-              <button type="submit" className="btn-primary px-6" disabled={busy}>
+              <button type="submit" className="btn-primary px-6" disabled={busy || !user.verified}>
                 {busy ? 'Creating…' : 'Create request & find donors'}
                 {!busy && <ArrowRight className="h-4 w-4" aria-hidden="true" />}
               </button>
             </div>
           </form>
         </div>
+
+        {/* Duplicate Request Warning Modal */}
+        <Modal
+          open={Boolean(duplicateWarning)}
+          onClose={() => !busy && setDuplicateWarning(null)}
+          title="Similar active blood request found"
+          footer={
+            <>
+              <button
+                type="button"
+                className="btn-ghost"
+                disabled={busy}
+                onClick={() => setDuplicateWarning(null)}
+              >
+                Review form
+              </button>
+              <button
+                type="button"
+                className="btn-primary"
+                disabled={busy}
+                onClick={confirmCreateDuplicate}
+              >
+                {busy ? 'Creating…' : 'Continue & create separate request'}
+              </button>
+            </>
+          }
+        >
+          {duplicateWarning && (
+            <div className="space-y-4">
+              <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-900">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
+                <p>{duplicateWarning.message}</p>
+              </div>
+
+              <div className="space-y-2.5">
+                {duplicateWarning.duplicates.map((dup) => (
+                  <div
+                    key={dup.id}
+                    className="rounded-xl border border-slate-200 bg-surface/60 p-3.5 text-xs"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <BloodBadge group={dup.bloodGroup} />
+                        <StatusBadge status={dup.status} />
+                        <UrgencyBadge level={dup.urgency} />
+                      </div>
+                      <span className="font-semibold text-slate-500">
+                        Posted {timeAgo(dup.createdAt)}
+                      </span>
+                    </div>
+                    <p className="mt-2 font-semibold text-heading">
+                      {dup.units} unit(s) · {dup.address || dup.city}
+                    </p>
+                    <p className="mt-0.5 text-slate-500">
+                      Needed by: {dup.requiredBy ? formatDateTime(dup.requiredBy) : 'No deadline set'}
+                    </p>
+                    <div className="mt-3">
+                      <Link
+                        to={`/hospital/requests/${dup.id}`}
+                        className="btn-outline inline-flex py-1.5 text-xs"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                        Open existing request
+                      </Link>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </Modal>
       </div>
     </PageTransition>
   )

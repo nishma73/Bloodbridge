@@ -306,6 +306,14 @@ export const apiAdapter = {
       return res.data || res;
     },
 
+    async checkDuplicate(data) {
+      const res = await request('/requests/check-duplicate', {
+        method: 'POST',
+        body: data,
+      });
+      return res;
+    },
+
     async listForHospital(hospitalId) {
       const res = await request(`/requests/hospital/${hospitalId || ''}`);
       return res.data || res;
@@ -346,6 +354,11 @@ export const apiAdapter = {
       const qs = params.toString() ? `?${params.toString()}` : '';
       const res = await request(`/requests/${id}/matching-donors${qs}`);
       return res;
+    },
+
+    async getHistory(id) {
+      const res = await request(`/requests/${id}/history`);
+      return res.data || res;
     },
 
     async apply(requestId, message = '') {
@@ -420,6 +433,15 @@ export const apiAdapter = {
     async getStats() {
       const res = await request('/admin/stats');
       return res.stats || res;
+    },
+
+    async getAnalytics({ startDate = '', endDate = '' } = {}) {
+      const params = new URLSearchParams();
+      if (startDate) params.append('startDate', startDate);
+      if (endDate) params.append('endDate', endDate);
+      const qs = params.toString() ? `?${params.toString()}` : '';
+      const res = await request(`/admin/analytics${qs}`);
+      return res.analytics || res;
     },
 
     async listDonors() {

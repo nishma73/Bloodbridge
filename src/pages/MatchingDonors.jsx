@@ -41,6 +41,7 @@ export default function MatchingDonors() {
   const [composeOpen, setComposeOpen] = useState(false)
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
+  const [loadError, setLoadError] = useState('')
 
   // Debounce search input to avoid a backend fetch on every keystroke
   useEffect(() => {
@@ -50,6 +51,7 @@ export default function MatchingDonors() {
 
   const load = useCallback(async () => {
     setLoading(true)
+    setLoadError('')
     try {
       const [matchResult, responses] = await Promise.all([
         service.requests.getMatchingDonors(id, {
@@ -68,6 +70,7 @@ export default function MatchingDonors() {
         setRadiusKm(matchResult.request.radiusKm)
       }
     } catch (err) {
+      setLoadError(err.message || 'Could not load matching donors.')
       toast.error(err.message || 'Could not load matching donors.')
     } finally {
       setLoading(false)
@@ -118,12 +121,17 @@ export default function MatchingDonors() {
       <div className="mx-auto max-w-3xl px-4 py-12">
         <EmptyState
           icon={Search}
-          title="Request not found"
-          message="This blood request may have been removed."
+          title={loadError ? 'Donor matching unavailable' : 'Request not found'}
+          message={loadError || 'This blood request may have expired or been removed.'}
           action={
-            <Link to="/hospital" className="btn-primary">
-              Back to dashboard
-            </Link>
+            <div className="flex flex-wrap justify-center gap-2.5">
+              <Link to={`/hospital/requests/${id}`} className="btn-outline">
+                View request status
+              </Link>
+              <Link to="/hospital" className="btn-primary">
+                Back to dashboard
+              </Link>
+            </div>
           }
         />
       </div>

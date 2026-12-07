@@ -4,6 +4,7 @@ const HospitalProfile = require('../models/HospitalProfile');
 const BloodRequest = require('../models/BloodRequest');
 const DonationResponse = require('../models/DonationResponse');
 const Notification = require('../models/Notification');
+const RequestHistory = require('../models/RequestHistory');
 
 const DEFAULT_PASSWORD = 'password123';
 
@@ -16,6 +17,7 @@ const seedDatabase = async () => {
     BloodRequest.deleteMany({}),
     DonationResponse.deleteMany({}),
     Notification.deleteMany({}),
+    RequestHistory.deleteMany({}),
   ]);
 
   console.log('[Seed] Creating Administrator account...');
@@ -295,7 +297,8 @@ const seedDatabase = async () => {
     requiredBy: new Date(Date.now() + 48 * 3600 * 1000),
   });
 
-  // Request 3: A+ Completed
+  // Request 3: A+ Completed (created 75h ago so response timing metrics are consistent)
+  const req3CreatedAt = new Date(Date.now() - 75 * 3600 * 1000);
   const req3 = await BloodRequest.create({
     hospital: hospitalUser1._id,
     hospitalName: hospitalProfile1.hospitalName,
@@ -312,6 +315,8 @@ const seedDatabase = async () => {
     notes: 'Elective procedure, stock replenishment.',
     status: 'completed',
     requiredBy: new Date(Date.now() - 48 * 3600 * 1000),
+    createdAt: req3CreatedAt,
+    updatedAt: new Date(Date.now() - 50 * 3600 * 1000),
   });
 
   console.log('[Seed] Creating Donation Responses...');
@@ -353,10 +358,86 @@ const seedDatabase = async () => {
       donorPhone: diya.profile.phone,
       status: 'completed',
       message: 'Elective surgery stock replenishment.',
+      createdAt: req3CreatedAt,
       respondedAt: new Date(Date.now() - 70 * 3600 * 1000),
       completedAt: new Date(Date.now() - 50 * 3600 * 1000),
     });
   }
+
+  console.log('[Seed] Creating Request Audit History...');
+  await RequestHistory.insertMany([
+    {
+      requestId: req1._id,
+      previousStatus: null,
+      newStatus: 'pending',
+      action: 'REQUEST_CREATED',
+      performedBy: hospitalUser1._id,
+      performedByName: hospitalProfile1.hospitalName,
+      performedByRole: 'hospital',
+      reason: 'Blood request created for 2 unit(s) of O- (critical).',
+    },
+    ...(aarav
+      ? [
+          {
+            requestId: req1._id,
+            previousStatus: 'pending',
+            newStatus: 'sent',
+            action: 'DONOR_MATCHED',
+            performedBy: hospitalUser1._id,
+            performedByName: hospitalProfile1.hospitalName,
+            performedByRole: 'hospital',
+            reason: `Dispatched request to 1 matched donor(s): ${aarav.profile.name}.`,
+          },
+        ]
+      : []),
+    {
+      requestId: req2._id,
+      previousStatus: null,
+      newStatus: 'pending',
+      action: 'REQUEST_CREATED',
+      performedBy: hospitalUser1._id,
+      performedByName: hospitalProfile1.hospitalName,
+      performedByRole: 'hospital',
+      reason: 'Blood request created for 1 unit(s) of B+ (urgent).',
+    },
+    {
+      requestId: req3._id,
+      previousStatus: null,
+      newStatus: 'pending',
+      action: 'REQUEST_CREATED',
+      performedBy: hospitalUser1._id,
+      performedByName: hospitalProfile1.hospitalName,
+      performedByRole: 'hospital',
+      reason: 'Blood request created for 3 unit(s) of A+ (normal).',
+      createdAt: req3CreatedAt,
+    },
+    ...(diya
+      ? [
+          {
+            requestId: req3._id,
+            previousStatus: 'pending',
+            newStatus: 'accepted',
+            action: 'DONOR_ACCEPTED',
+            performedBy: diya.user._id,
+            performedByName: diya.profile.name,
+            performedByRole: 'donor',
+            reason: 'Donor Diya Patel (O+) accepted the request.',
+            createdAt: new Date(Date.now() - 70 * 3600 * 1000),
+          },
+          {
+            requestId: req3._id,
+            previousStatus: 'accepted',
+            newStatus: 'completed',
+            action: 'REQUEST_COMPLETED',
+            performedBy: hospitalUser1._id,
+            performedByName: hospitalProfile1.hospitalName,
+            performedByRole: 'hospital',
+            reason: 'Donation completed with donor Diya Patel (O+).',
+            createdAt: new Date(Date.now() - 50 * 3600 * 1000),
+          },
+        ]
+      : []),
+  ]);
 
   console.log('[Seed] Database successfully seeded!');
   return {

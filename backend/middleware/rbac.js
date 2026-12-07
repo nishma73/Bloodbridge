@@ -29,7 +29,18 @@ const authorizeRoles = (...roles) => {
  */
 const requireVerifiedHospital = async (req, res, next) => {
   try {
-    if (!req.user || req.user.role !== 'hospital') {
+    if (!req.user) {
+      return res.status(401).json({
+        success: false,
+        message: 'Authentication required.',
+      });
+    }
+
+    if (req.user.role === 'admin') {
+      return next();
+    }
+
+    if (req.user.role !== 'hospital') {
       return res.status(403).json({
         success: false,
         message: 'Access restricted to hospital accounts.',

@@ -6,11 +6,11 @@ const {
   setAvailability,
   listDonors,
 } = require('../controllers/donorController');
-const { verifyToken } = require('../middleware/auth');
+const { verifyToken, optionalAuth } = require('../middleware/auth');
 const { authorizeRoles } = require('../middleware/rbac');
 
-// Public or authenticated list donors (filters by group, availability, etc.)
-router.get('/', listDonors);
+// Public summary list of donors (redacts private location/contact info unless authorized)
+router.get('/', optionalAuth, listDonors);
 
 // Protected profile routes
 router.get('/profile', verifyToken, getProfile);

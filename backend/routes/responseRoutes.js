@@ -8,9 +8,9 @@ const {
   markCompleted,
 } = require('../controllers/responseController');
 const { verifyToken } = require('../middleware/auth');
-const { authorizeRoles } = require('../middleware/rbac');
+const { authorizeRoles, requireVerifiedHospital } = require('../middleware/rbac');
 
-router.post('/send', verifyToken, authorizeRoles('hospital', 'admin'), sendToDonors);
+router.post('/send', verifyToken, authorizeRoles('hospital', 'admin'), requireVerifiedHospital, sendToDonors);
 router.get('/request/:requestId', verifyToken, listForRequest);
 router.get('/donor', verifyToken, listForDonor);
 router.get('/donor/:donorId', verifyToken, listForDonor);

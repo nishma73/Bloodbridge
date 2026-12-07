@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const {
+  checkDuplicateRequest,
   createRequest,
   listHospitalRequests,
   listOpenRequests,
@@ -9,31 +10,35 @@ const {
   deleteRequest,
   getMatchingDonorsForRequest,
   applyToRequest,
+  getRequestHistory,
 } = require('../controllers/requestController');
-const { verifyToken } = require('../middleware/auth');
-const { authorizeRoles } = require('../middleware/rbac');
+const { verifyToken, optionalAuth } = require('../middleware/auth');
+const { authorizeRoles, requireVerifiedHospital } = require('../middleware/rbac');
 const { bloodRequestValidation } = require('../middleware/validation');
 
-// Public or donor/hospital accessible open requests
-router.get('/open', listOpenRequests);
+// Open active requests (redacted unless authenticated)
+router.get('/open', optionalAuth, listOpenRequests);
 
 // Hospital-specific requests
-router.get('/hospital', verifyToken, listHospitalRequests);
-router.get('/hospital/:hospitalId', verifyToken, listHospitalRequests);
+router.get('/hospital', verifyToken, authorizeRoles('hospital', 'admin'), listHospitalRequests);
+router.get('/hospital/:hospitalId', verifyToken, authorizeRoles('hospital', 'admin'), listHospitalRequests);
 
-// Specific request matching (before general /:id)
-router.get('/:id/matching-donors', verifyToken, authorizeRoles('hospital', 'admin'), getMatchingDonorsForRequest);
+// Duplicate detection pre-check
+router.post('/check-duplicate', verifyToken, authorizeRoles('hospital', 'admin'), requireVerifiedHospital, checkDuplicateRequest);
+
+// Request audit history and matching (specific sub-routes before general /:id)
+router.get('/:id/history', verifyToken, authorizeRoles('hospital', 'admin'), getRequestHistory);
+router.get('/:id/matching-donors', verifyToken, authorizeRoles('hospital', 'admin'), requireVerifiedHospital, getMatchingDonorsForRequest);
 
 // Donor self-apply to an open request
 router.post('/:id/apply', verifyToken, authorizeRoles('donor'), applyToRequest);
 
 // Specific request details
-router.get('/:id', getRequestById);
+router.get('/:id', verifyToken, getRequestById);
 
 // Create, update, delete
-router.post('/', verifyToken, authorizeRoles('hospital', 'admin'), bloodRequestValidation, createRequest);
-router.put('/:id', verifyToken, updateRequest);
-router.delete('/:id', verifyToken, deleteRequest);
+router.post('/', verifyToken, authorizeRoles('hospital', 'admin'), requireVerifiedHospital, bloodRequestValidation, createRequest);
+router.put('/:id', verifyToken, authorizeRoles('hospital', 'admin'), updateRequest);
+router.delete('/:id', verifyToken, authorizeRoles('hospital', 'admin'), deleteRequest);
 
 module.exports = router;
-

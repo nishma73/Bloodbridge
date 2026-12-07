@@ -70,12 +70,14 @@ export const service = {
 
   requests: {
     create: call('requests', 'create'),
+    checkDuplicate: call('requests', 'checkDuplicate'),
     listForHospital: call('requests', 'listForHospital'),
     listOpen: call('requests', 'listOpen'),
     get: call('requests', 'get'),
     update: call('requests', 'update'),
     remove: call('requests', 'remove'),
     getMatchingDonors: call('requests', 'getMatchingDonors'),
+    getHistory: call('requests', 'getHistory'),
     apply: call('requests', 'apply'),
   },
 
@@ -95,6 +97,7 @@ export const service = {
 
   admin: {
     getStats: call('admin', 'getStats'),
+    getAnalytics: call('admin', 'getAnalytics'),
     listDonors: call('admin', 'listDonors'),
     listHospitals: call('admin', 'listHospitals'),
     verifyHospital: call('admin', 'verifyHospital'),

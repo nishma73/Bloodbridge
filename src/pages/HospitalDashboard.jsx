@@ -19,7 +19,7 @@ import {
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { service } from '../services'
-import { timeAgo } from '../lib/constants'
+import { formatDateTime, timeAgo } from '../lib/constants'
 import { BloodBadge, StatusBadge, UrgencyBadge, VerifiedBadge } from '../components/Badges'
 import { Alert, EmptyState, PageHeader, Stat } from '../components/ui'
 import { DashboardSkeleton, FadeInSection, PageTransition } from '../components/MotionPrimitives'
@@ -63,11 +63,17 @@ export default function HospitalDashboard() {
   )
 
   const active = useMemo(
-    () => requests.filter((r) => !['completed', 'fulfilled', 'cancelled'].includes(r.status)),
+    () =>
+      requests.filter(
+        (r) => !['completed', 'fulfilled', 'cancelled', 'expired'].includes(r.status),
+      ),
     [requests],
   )
   const previous = useMemo(
-    () => requests.filter((r) => ['completed', 'fulfilled', 'cancelled'].includes(r.status)),
+    () =>
+      requests.filter((r) =>
+        ['completed', 'fulfilled', 'cancelled', 'expired'].includes(r.status),
+      ),
     [requests],
   )
 
@@ -110,10 +116,20 @@ export default function HospitalDashboard() {
                 <Building2 className="h-4 w-4" aria-hidden="true" />
                 Hospital profile
               </Link>
-              <Link to="/hospital/requests/new" className="btn-primary">
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                New blood request
-              </Link>
+              {user.verified ? (
+                <Link to="/hospital/requests/new" className="btn-primary">
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  New blood request
+                </Link>
+              ) : (
+                <span
+                  title="Verification by an administrator is required before posting blood requests"
+                  className="btn-primary cursor-not-allowed opacity-55"
+                >
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  New blood request
+                </span>
+              )}
             </>
           }
         />
@@ -143,8 +159,8 @@ export default function HospitalDashboard() {
 
         {!user.verified && (
           <Alert tone="warning" className="mb-6">
-            Your hospital profile is pending verification. Verified hospitals are prioritised and can
-            take part in full matching.
+            Your hospital profile is pending administrator verification. Creating blood requests and
+            contacting donors will be enabled once your registration is verified.
           </Alert>
         )}
 
@@ -211,6 +227,11 @@ export default function HospitalDashboard() {
                                 <MapPin className="h-3 w-3" aria-hidden="true" />
                                 {request.city} · Posted {timeAgo(request.createdAt)}
                               </p>
+                              {request.requiredBy && (
+                                <p className="mt-0.5 text-[11px] font-medium text-amber-700">
+                                  Needed by {formatDateTime(request.requiredBy)}
+                                </p>
+                              )}
                             </div>
                           </div>
                           <div className="flex flex-col items-end gap-1.5">
@@ -351,7 +372,7 @@ export default function HospitalDashboard() {
             <EmptyState
               icon={History}
               title="No past requests"
-              message="Completed and cancelled requests will appear here."
+              message="Completed, expired, and cancelled requests will appear here."
             />
           ) : (
             <div className="card divide-y divide-slate-100 overflow-hidden">

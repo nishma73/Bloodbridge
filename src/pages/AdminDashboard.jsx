@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import {
   Activity,
   Award,
+  BarChart3,
   Building2,
   Clock,
   Droplet,
@@ -23,6 +24,7 @@ import {
 } from '../components/Badges'
 import { Alert, Modal, PageHeader, Stat, TextField } from '../components/ui'
 import { DashboardSkeleton, PageTransition } from '../components/MotionPrimitives'
+import AnalyticsPanel from '../components/AnalyticsPanel'
 
 export default function AdminDashboard() {
   const toast = useToast()
@@ -167,6 +169,11 @@ export default function AdminDashboard() {
               id: 'moderation',
               label: `Moderation (${stats?.reportedUsers || 0} reported)`,
               icon: ShieldAlert,
+            },
+            {
+              id: 'analytics',
+              label: 'Analytics',
+              icon: BarChart3,
             },
           ].map((tab) => {
             const IconComp = tab.icon
@@ -470,6 +477,9 @@ export default function AdminDashboard() {
             </div>
           </div>
         )}
+
+        {/* TAB 5: HISTORICAL ANALYTICS */}
+        {activeTab === 'analytics' && <AnalyticsPanel />}
 
         {/* Verification Modal */}
         <Modal

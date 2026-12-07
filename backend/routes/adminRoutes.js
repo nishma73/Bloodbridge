@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const {
   getPlatformStats,
+  getAnalytics,
   listAllDonors,
   listAllHospitals,
   verifyHospital,
@@ -16,6 +17,7 @@ router.use(verifyToken);
 router.use(authorizeRoles('admin'));
 
 router.get('/stats', getPlatformStats);
+router.get('/analytics', getAnalytics);
 router.get('/donors', listAllDonors);
 router.get('/hospitals', listAllHospitals);
 router.put('/hospitals/:id/verify', verifyHospital);

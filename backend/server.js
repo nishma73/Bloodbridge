@@ -9,6 +9,7 @@ const routes = require('./routes');
 const errorHandler = require('./middleware/errorHandler');
 const User = require('./models/User');
 const { seedDatabase } = require('./utils/seedData');
+const { startExpiryScheduler, stopExpiryScheduler } = require('./services/expiryService');
 
 const app = express();
 
@@ -87,6 +88,10 @@ const startServer = async () => {
       await seedDatabase();
     }
 
+    if (process.env.NODE_ENV !== 'test') {
+      startExpiryScheduler();
+    }
+
     server = app.listen(PORT, () => {
       console.log(`[BloodBridge] REST API server listening on http://localhost:${PORT}`);
     });
@@ -96,6 +101,17 @@ const startServer = async () => {
     process.exit(1);
   }
 };
+
+const shutdown = async () => {
+  stopExpiryScheduler();
+  if (server) {
+    server.close();
+  }
+  process.exit(0);
+};
+
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);
 
 if (require.main === module) {
   startServer();

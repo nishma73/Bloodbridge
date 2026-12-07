@@ -100,7 +100,7 @@ export default function App() {
               <Route
                 path="/hospital/requests/:id"
                 element={
-                  <ProtectedRoute role="hospital">
+                  <ProtectedRoute roles={['hospital', 'admin']}>
                     <RequestStatus />
                   </ProtectedRoute>
                 }
@@ -108,7 +108,7 @@ export default function App() {
               <Route
                 path="/hospital/requests/:id/donors"
                 element={
-                  <ProtectedRoute role="hospital">
+                  <ProtectedRoute roles={['hospital', 'admin']}>
                     <MatchingDonors />
                   </ProtectedRoute>
                 }

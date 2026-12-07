@@ -58,6 +58,12 @@ const connectDB = async () => {
 };
 
 const disconnectDB = async () => {
+  try {
+    const { stopExpiryScheduler } = require('../services/expiryService');
+    stopExpiryScheduler();
+  } catch {
+    /* ignore */
+  }
   if (mongoose.connection.readyState !== 0) {
     await mongoose.disconnect();
   }

@@ -3,9 +3,9 @@ import { useAuth } from '../context/AuthContext'
 import { PageLoader } from './ui'
 
 /**
- * Guards a route. `role` optionally restricts access to 'donor', 'hospital', or 'admin'.
+ * Guards a route. `role` or `roles` optionally restricts access to specific role(s).
  */
-export default function ProtectedRoute({ role, children }) {
+export default function ProtectedRoute({ role, roles, children }) {
   const { user, loading } = useAuth()
   const location = useLocation()
 
@@ -15,7 +15,8 @@ export default function ProtectedRoute({ role, children }) {
     return <Navigate to="/login" state={{ from: location.pathname }} replace />
   }
 
-  if (role && user.role !== role) {
+  const allowedRoles = roles || (role ? [role] : null)
+  if (allowedRoles && !allowedRoles.includes(user.role)) {
     const fallback =
       user.role === 'donor' ? '/donor' : user.role === 'admin' ? '/admin' : '/hospital'
     return <Navigate to={fallback} replace />

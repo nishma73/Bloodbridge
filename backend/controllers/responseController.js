@@ -1,12 +1,17 @@
 const DonationResponse = require('../models/DonationResponse');
 const BloodRequest = require('../models/BloodRequest');
 const DonorProfile = require('../models/DonorProfile');
-const HospitalProfile = require('../models/HospitalProfile');
 const {
   notifyDonorsOfRequest,
   notifyHospitalOfDonorResponse,
   notifyDonorOfCompletion,
 } = require('../services/notificationService');
+const {
+  TERMINAL_REQUEST_STATUSES,
+  expireOverdueRequests,
+  isRequestPastDeadline,
+} = require('../services/expiryService');
+const { recordRequestHistory } = require('../services/historyService');
 
 const formatResponseOutput = (doc) => {
   const obj = doc.toObject ? doc.toObject() : doc;
@@ -32,6 +37,8 @@ const sendToDonors = async (req, res, next) => {
       });
     }
 
+    await expireOverdueRequests({ requestId });
+
     const bloodRequest = await BloodRequest.findById(requestId);
     if (!bloodRequest) {
       return res.status(404).json({
@@ -51,8 +58,16 @@ const sendToDonors = async (req, res, next) => {
       });
     }
 
+    if (TERMINAL_REQUEST_STATUSES.includes(bloodRequest.status) || isRequestPastDeadline(bloodRequest)) {
+      return res.status(400).json({
+        success: false,
+        message: `Cannot send donor requests because this blood request is ${bloodRequest.status}.`,
+      });
+    }
+
     const createdResponses = [];
     const validDonorUserIds = [];
+    const invitedDonorNames = [];
 
     for (const rawDonorId of donorIds) {
       // Resolve donor profile whether passed User._id or DonorProfile._id
@@ -86,12 +101,27 @@ const sendToDonors = async (req, res, next) => {
 
       createdResponses.push(formatResponseOutput(responseDoc));
       validDonorUserIds.push(resolvedUserId);
+      invitedDonorNames.push(donor.name);
     }
 
     if (createdResponses.length > 0) {
-      // Update request status to sent/active
+      const previousStatus = bloodRequest.status;
       bloodRequest.status = 'sent';
       await bloodRequest.save();
+
+      await recordRequestHistory({
+        requestId: bloodRequest._id,
+        previousStatus,
+        newStatus: bloodRequest.status,
+        action: 'DONOR_MATCHED',
+        user: req.user,
+        performedByName: bloodRequest.hospitalName,
+        reason: `Dispatched request to ${createdResponses.length} matched donor(s): ${invitedDonorNames.join(', ')}.`,
+        metadata: {
+          invitedCount: createdResponses.length,
+          donorNames: invitedDonorNames,
+        },
+      });
 
       // Trigger notifications to donors
       await notifyDonorsOfRequest(validDonorUserIds, bloodRequest);
@@ -112,6 +142,38 @@ const sendToDonors = async (req, res, next) => {
 // @route   GET /api/responses/request/:requestId
 const listForRequest = async (req, res, next) => {
   try {
+    const bloodRequest = await BloodRequest.findById(req.params.requestId);
+    if (!bloodRequest) {
+      return res.status(404).json({
+        success: false,
+        message: 'Blood request not found.',
+      });
+    }
+
+    const isAdmin = req.user.role === 'admin';
+    const isOwnerHospital =
+      req.user.role === 'hospital' &&
+      bloodRequest.hospital.toString() === req.user._id.toString();
+
+    if (!isAdmin && !isOwnerHospital) {
+      if (req.user.role === 'donor') {
+        const ownResponses = await DonationResponse.find({
+          requestId: req.params.requestId,
+          donorId: req.user._id,
+        }).sort({ createdAt: -1 });
+        const formattedOwn = ownResponses.map(formatResponseOutput);
+        return res.status(200).json({
+          success: true,
+          count: formattedOwn.length,
+          data: formattedOwn,
+        });
+      }
+      return res.status(403).json({
+        success: false,
+        message: 'Not authorized to view responses for this blood request.',
+      });
+    }
+
     const responses = await DonationResponse.find({
       requestId: req.params.requestId,
     }).sort({ createdAt: -1 });
@@ -132,7 +194,16 @@ const listForRequest = async (req, res, next) => {
 // @route   GET /api/responses/donor/:donorId?
 const listForDonor = async (req, res, next) => {
   try {
-    const donorId = req.params.donorId || req.user._id;
+    const donorId = (req.params.donorId || req.user._id).toString();
+
+    if (req.user.role !== 'admin' && donorId !== req.user._id.toString()) {
+      return res.status(403).json({
+        success: false,
+        message: 'Not authorized to view another donor’s responses.',
+      });
+    }
+
+    await expireOverdueRequests();
 
     const responses = await DonationResponse.find({
       donorId,
@@ -181,27 +252,68 @@ const respondToRequest = async (req, res, next) => {
       });
     }
 
+    // Check parent request expiry BEFORE allowing response
+    await expireOverdueRequests({ requestId: response.requestId });
+    const bloodRequest = await BloodRequest.findById(response.requestId);
+
+    if (!bloodRequest) {
+      return res.status(404).json({
+        success: false,
+        message: 'Associated blood request no longer exists.',
+      });
+    }
+
+    if (
+      bloodRequest.status === 'expired' ||
+      isRequestPastDeadline(bloodRequest) ||
+      ['completed', 'fulfilled', 'cancelled'].includes(bloodRequest.status)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message:
+          bloodRequest.status === 'expired' || isRequestPastDeadline(bloodRequest)
+            ? 'This blood request has expired and can no longer be accepted or declined.'
+            : `This blood request is already ${bloodRequest.status} and cannot accept responses.`,
+      });
+    }
+
+    if (response.status === 'completed' || response.status === 'cancelled') {
+      return res.status(400).json({
+        success: false,
+        message: `This invitation is already ${response.status} and cannot be changed.`,
+      });
+    }
+
     response.status = status;
     response.message = message.trim();
     response.respondedAt = new Date();
     await response.save();
 
-    // Update parent blood request
-    const bloodRequest = await BloodRequest.findById(response.requestId);
-    if (bloodRequest) {
-      if (status === 'accepted') {
-        bloodRequest.status = 'accepted';
-      } else if (status === 'declined') {
-        const remaining = await DonationResponse.find({
-          requestId: bloodRequest._id,
-        });
-        const allDeclined = remaining.every((r) => r.status === 'declined');
-        if (allDeclined) {
-          bloodRequest.status = 'declined';
-        }
+    const previousStatus = bloodRequest.status;
+    if (status === 'accepted') {
+      bloodRequest.status = 'accepted';
+    } else if (status === 'declined') {
+      const remaining = await DonationResponse.find({
+        requestId: bloodRequest._id,
+      });
+      const allDeclined = remaining.length > 0 && remaining.every((r) => r.status === 'declined');
+      if (allDeclined) {
+        bloodRequest.status = 'declined';
       }
-      await bloodRequest.save();
     }
+    await bloodRequest.save();
+
+    await recordRequestHistory({
+      requestId: bloodRequest._id,
+      previousStatus,
+      newStatus: bloodRequest.status,
+      action: status === 'accepted' ? 'DONOR_ACCEPTED' : 'DONOR_DECLINED',
+      user: req.user,
+      performedByName: response.donorName || 'Donor',
+      reason:
+        message.trim() ||
+        `Donor ${response.donorName || ''} (${response.donorBloodGroup || ''}) ${status} the request.`,
+    });
 
     // Notify the hospital
     await notifyHospitalOfDonorResponse({
@@ -248,15 +360,33 @@ const markCompleted = async (req, res, next) => {
       });
     }
 
+    await expireOverdueRequests({ requestId: response.requestId });
+    const bloodRequest = await BloodRequest.findById(response.requestId);
+    if (bloodRequest && ['expired', 'cancelled'].includes(bloodRequest.status)) {
+      return res.status(400).json({
+        success: false,
+        message: `Cannot complete a donation on a ${bloodRequest.status} blood request.`,
+      });
+    }
+
     response.status = 'completed';
     response.completedAt = new Date();
     await response.save();
 
-    // Update blood request status
-    const bloodRequest = await BloodRequest.findById(response.requestId);
     if (bloodRequest) {
+      const previousStatus = bloodRequest.status;
       bloodRequest.status = 'completed';
       await bloodRequest.save();
+
+      await recordRequestHistory({
+        requestId: bloodRequest._id,
+        previousStatus,
+        newStatus: 'completed',
+        action: 'REQUEST_COMPLETED',
+        user: req.user,
+        performedByName: bloodRequest.hospitalName,
+        reason: `Donation completed with donor ${response.donorName} (${response.donorBloodGroup}).`,
+      });
     }
 
     // Update donor profile stats

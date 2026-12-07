@@ -1,19 +1,44 @@
 const DonorProfile = require('../models/DonorProfile');
 const User = require('../models/User');
 
-// Helper to format donor record for frontend consistency
-const formatDonorOutput = (profile, user = null) => {
+// Helper to format donor record while protecting sensitive location and contact data
+const formatDonorOutput = (profile, user = null, { includePreciseLocation = false, includeContact = false } = {}) => {
   const donorObj = profile.toObject ? profile.toObject() : profile;
   const uid = donorObj.user ? (donorObj.user._id || donorObj.user).toString() : '';
   const email = (user && user.email) || (donorObj.user && donorObj.user.email) || '';
 
-  return {
-    ...donorObj,
+  const sanitized = {
+    _id: donorObj._id,
+    user: uid,
     uid,
     id: donorObj._id.toString(),
-    email,
     role: 'donor',
+    bloodGroup: donorObj.bloodGroup,
+    city: donorObj.city,
+    available: donorObj.available,
+    verified: donorObj.verified,
+    age: donorObj.age,
+    gender: donorObj.gender,
+    lastDonationDate: donorObj.lastDonationDate,
+    eligibility: donorObj.eligibility,
+    donationCount: donorObj.donationCount,
+    createdAt: donorObj.createdAt,
+    updatedAt: donorObj.updatedAt,
   };
+
+  if (includeContact) {
+    sanitized.name = donorObj.name;
+    sanitized.phone = donorObj.phone;
+    sanitized.email = email;
+  }
+
+  if (includePreciseLocation) {
+    sanitized.address = donorObj.address;
+    sanitized.latitude = donorObj.latitude;
+    sanitized.longitude = donorObj.longitude;
+  }
+
+  return sanitized;
 };
 
 // @desc    Get donor profile by user id (or current logged in donor)
@@ -21,6 +46,9 @@ const formatDonorOutput = (profile, user = null) => {
 const getProfile = async (req, res, next) => {
   try {
     const targetUserId = req.params.id || req.user._id;
+    const isOwner = req.user._id.toString() === targetUserId.toString();
+    const isAdmin = req.user.role === 'admin';
+    const isHospital = req.user.role === 'hospital';
 
     const profile = await DonorProfile.findOne({ user: targetUserId }).populate('user', 'email isActive isReported');
     if (!profile) {
@@ -30,10 +58,15 @@ const getProfile = async (req, res, next) => {
       });
     }
 
+    const formatted = formatDonorOutput(profile, null, {
+      includePreciseLocation: isOwner || isAdmin,
+      includeContact: isOwner || isAdmin || isHospital,
+    });
+
     res.status(200).json({
       success: true,
-      data: formatDonorOutput(profile),
-      ...formatDonorOutput(profile),
+      data: formatted,
+      ...formatted,
     });
   } catch (err) {
     next(err);
@@ -121,11 +154,16 @@ const updateProfile = async (req, res, next) => {
 
     const populated = await DonorProfile.findById(profile._id).populate('user', 'email');
 
+    const formatted = formatDonorOutput(populated, null, {
+      includePreciseLocation: true,
+      includeContact: true,
+    });
+
     res.status(200).json({
       success: true,
       message: 'Profile updated successfully.',
-      data: formatDonorOutput(populated),
-      ...formatDonorOutput(populated),
+      data: formatted,
+      ...formatted,
     });
   } catch (err) {
     next(err);
@@ -155,12 +193,17 @@ const setAvailability = async (req, res, next) => {
     profile.available = Boolean(available);
     await profile.save();
 
+    const formattedAvail = formatDonorOutput(profile, null, {
+      includePreciseLocation: true,
+      includeContact: true,
+    });
+
     res.status(200).json({
       success: true,
       message: `Availability updated to ${profile.available ? 'available' : 'unavailable'}.`,
       available: profile.available,
-      data: formatDonorOutput(profile),
-      ...formatDonorOutput(profile),
+      data: formattedAvail,
+      ...formattedAvail,
     });
   } catch (err) {
     next(err);
@@ -203,7 +246,16 @@ const listDonors = async (req, res, next) => {
       );
     }
 
-    const formatted = donors.map((d) => formatDonorOutput(d));
+    const canViewContacts = Boolean(
+      req.user && (req.user.role === 'admin' || req.user.role === 'hospital')
+    );
+
+    const formatted = donors.map((d) =>
+      formatDonorOutput(d, null, {
+        includePreciseLocation: false,
+        includeContact: canViewContacts,
+      })
+    );
 
     res.status(200).json({
       success: true,

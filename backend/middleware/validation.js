@@ -131,6 +131,16 @@ const bloodRequestValidation = [
     .optional({ values: 'null' })
     .isFloat({ min: 1, max: 500 })
     .withMessage('Search radius must be between 1 and 500 km'),
+  body('requiredBy')
+    .optional({ values: 'null' })
+    .custom((value) => {
+      if (value === '') return true;
+      const d = new Date(value);
+      if (Number.isNaN(d.getTime())) {
+        throw new Error('Required-by date/time must be a valid ISO date.');
+      }
+      return true;
+    }),
   validateRequest,
 ];
 

@@ -3,19 +3,26 @@ const DonorProfile = require('../models/DonorProfile');
 const HospitalProfile = require('../models/HospitalProfile');
 const BloodRequest = require('../models/BloodRequest');
 const DonationResponse = require('../models/DonationResponse');
+const { expireOverdueRequests } = require('../services/expiryService');
+const { getAdminAnalytics } = require('../services/analyticsService');
 
 // @desc    Get aggregate platform statistics
 // @route   GET /api/admin/stats
 const getPlatformStats = async (req, res, next) => {
   try {
+    await expireOverdueRequests();
+
     const [
       totalUsers,
       totalDonors,
       totalHospitals,
       verifiedHospitals,
       pendingHospitals,
+      totalRequests,
       activeRequests,
       completedRequests,
+      expiredRequests,
+      cancelledRequests,
       totalResponses,
       acceptedResponses,
       reportedUsers,
@@ -25,8 +32,11 @@ const getPlatformStats = async (req, res, next) => {
       User.countDocuments({ role: 'hospital' }),
       HospitalProfile.countDocuments({ verified: true }),
       HospitalProfile.countDocuments({ verified: false }),
+      BloodRequest.countDocuments(),
       BloodRequest.countDocuments({ status: { $in: ['pending', 'sent', 'active', 'accepted'] } }),
       BloodRequest.countDocuments({ status: { $in: ['completed', 'fulfilled'] } }),
+      BloodRequest.countDocuments({ status: 'expired' }),
+      BloodRequest.countDocuments({ status: 'cancelled' }),
       DonationResponse.countDocuments(),
       DonationResponse.countDocuments({ status: { $in: ['accepted', 'completed'] } }),
       User.countDocuments({ isReported: true }),
@@ -46,13 +56,33 @@ const getPlatformStats = async (req, res, next) => {
         totalHospitals,
         verifiedHospitals,
         pendingHospitals,
+        totalRequests,
         activeRequests,
         completedRequests,
+        expiredRequests,
+        cancelledRequests,
         totalUnitsRequested,
         totalResponses,
         acceptedResponses,
         reportedUsers,
       },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// @desc    Get historical analytics & time-range insights
+// @route   GET /api/admin/analytics
+const getAnalytics = async (req, res, next) => {
+  try {
+    const { startDate, endDate } = req.query;
+    const analytics = await getAdminAnalytics({ startDate, endDate });
+
+    res.status(200).json({
+      success: true,
+      analytics,
+      ...analytics,
     });
   } catch (err) {
     next(err);
@@ -157,6 +187,7 @@ const verifyHospital = async (req, res, next) => {
 // @route   GET /api/admin/requests
 const listAllRequests = async (req, res, next) => {
   try {
+    await expireOverdueRequests();
     const requests = await BloodRequest.find()
       .populate('hospital', 'email')
       .sort({ createdAt: -1 });
@@ -222,6 +253,7 @@ const manageUserStatus = async (req, res, next) => {
 
 module.exports = {
   getPlatformStats,
+  getAnalytics,
   listAllDonors,
   listAllHospitals,
   verifyHospital,

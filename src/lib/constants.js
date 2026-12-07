@@ -34,6 +34,7 @@ export const REQUEST_STATUSES = [
   'completed',
   'fulfilled',
   'cancelled',
+  'expired',
 ]
 
 export const STATUS_META = {
@@ -44,6 +45,19 @@ export const STATUS_META = {
   completed: { label: 'Completed', className: 'bg-violet-100 text-violet-800 border-violet-200' },
   fulfilled: { label: 'Fulfilled', className: 'bg-teal-100 text-teal-800 border-teal-200' },
   cancelled: { label: 'Cancelled', className: 'bg-slate-200 text-slate-600 border-slate-300' },
+  expired:   { label: 'Expired',   className: 'bg-amber-100 text-amber-900 border-amber-300' },
+}
+
+export const HISTORY_ACTION_META = {
+  REQUEST_CREATED:   { label: 'Request Created',   tone: 'bg-sky-100 text-sky-800 border-sky-200' },
+  DONOR_MATCHED:     { label: 'Donors Matched',    tone: 'bg-indigo-100 text-indigo-800 border-indigo-200' },
+  DONOR_APPLIED:     { label: 'Donor Applied',     tone: 'bg-teal-100 text-teal-800 border-teal-200' },
+  DONOR_ACCEPTED:    { label: 'Donor Accepted',    tone: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
+  DONOR_DECLINED:    { label: 'Donor Declined',    tone: 'bg-rose-100 text-rose-800 border-rose-200' },
+  REQUEST_COMPLETED: { label: 'Completed',         tone: 'bg-violet-100 text-violet-800 border-violet-200' },
+  REQUEST_CANCELLED: { label: 'Cancelled',         tone: 'bg-slate-200 text-slate-700 border-slate-300' },
+  REQUEST_EXPIRED:   { label: 'Expired (UTC)',     tone: 'bg-amber-100 text-amber-900 border-amber-300' },
+  REQUEST_UPDATED:   { label: 'Updated',           tone: 'bg-slate-100 text-slate-700 border-slate-200' },
 }
 
 export const RESPONSE_STATUSES = ['sent', 'accepted', 'declined', 'completed']
@@ -70,4 +84,18 @@ export function formatDate(iso) {
   if (!iso) return '—'
   const d = new Date(iso)
   return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString()
+}
+
+export function formatDateTime(iso) {
+  if (!iso) return '—'
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime())
+    ? '—'
+    : d.toLocaleString(undefined, {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
 }

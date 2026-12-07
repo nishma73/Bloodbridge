@@ -9,19 +9,22 @@ import {
   ClipboardCheck,
   Clock,
   Droplet,
+  History,
   Inbox,
   MapPin,
   Phone,
   Search,
   Send,
+  Shield,
   UserCheck,
   XCircle,
 } from 'lucide-react'
+import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { service } from '../services'
-import { timeAgo, formatDate } from '../lib/constants'
+import { formatDateTime, HISTORY_ACTION_META, timeAgo } from '../lib/constants'
 import { BloodBadge, StatusBadge, UrgencyBadge } from '../components/Badges'
-import { Alert, EmptyState, Modal, PageHeader } from '../components/ui'
+import { Alert, EmptyState, Modal, PageHeader, TextAreaField } from '../components/ui'
 import { AnimatedCounter, DashboardSkeleton, PageTransition } from '../components/MotionPrimitives'
 
 const FLOW = ['pending', 'sent', 'accepted', 'completed']
@@ -40,24 +43,29 @@ const FLOW_ICONS = {
 
 export default function RequestStatus() {
   const { id } = useParams()
+  const { user } = useAuth()
   const toast = useToast()
   const reduced = useReducedMotion()
 
   const [request, setRequest] = useState(null)
   const [responses, setResponses] = useState([])
+  const [history, setHistory] = useState([])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [cancelConfirm, setCancelConfirm] = useState(false)
+  const [cancelReason, setCancelReason] = useState('')
 
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const [req, res] = await Promise.all([
+      const [req, res, hist] = await Promise.all([
         service.requests.get(id),
         service.responses.listForRequest(id),
+        service.requests.getHistory(id).catch(() => []),
       ])
       setRequest(req)
       setResponses(res)
+      setHistory(Array.isArray(hist) ? hist : [])
     } catch (err) {
       toast.error(err.message || 'Could not load the request.')
     } finally {
@@ -71,7 +79,7 @@ export default function RequestStatus() {
 
   const currentStep = useMemo(() => {
     if (!request) return 0
-    if (request.status === 'cancelled' || request.status === 'declined') {
+    if (request.status === 'cancelled' || request.status === 'expired' || request.status === 'declined') {
       return request.status === 'declined' ? 2 : 0
     }
     if (request.status === 'fulfilled') return FLOW.length - 1
@@ -106,9 +114,13 @@ export default function RequestStatus() {
   const cancelRequest = async () => {
     setBusy(true)
     try {
-      await service.requests.update(request.id, { status: 'cancelled' })
+      await service.requests.update(request.id, {
+        status: 'cancelled',
+        reason: cancelReason.trim() || 'Cancelled by hospital staff.',
+      })
       toast.info('Request cancelled.')
       setCancelConfirm(false)
+      setCancelReason('')
       await load()
     } catch (err) {
       toast.error(err.message || 'Could not cancel the request.')
@@ -127,7 +139,7 @@ export default function RequestStatus() {
           title="Request not found"
           message="This blood request may have been removed."
           action={
-            <Link to="/hospital" className="btn-primary">
+            <Link to={user?.role === 'admin' ? '/admin' : '/hospital'} className="btn-primary">
               Back to dashboard
             </Link>
           }
@@ -136,9 +148,12 @@ export default function RequestStatus() {
     )
   }
 
-  const terminal = ['completed', 'fulfilled', 'cancelled'].includes(request.status)
+  const terminal = ['completed', 'fulfilled', 'cancelled', 'expired'].includes(request.status)
   const progressPercent =
-    request.status === 'cancelled' ? 0 : Math.round((currentStep / (FLOW.length - 1)) * 100)
+    request.status === 'cancelled' || request.status === 'expired'
+      ? 0
+      : Math.round((currentStep / (FLOW.length - 1)) * 100)
+  const backPath = user?.role === 'admin' ? '/admin' : '/hospital'
 
   return (
     <PageTransition>
@@ -148,7 +163,7 @@ export default function RequestStatus() {
           subtitle={`Tracking a ${request.bloodGroup} request for ${request.units} unit(s).`}
           actions={
             <>
-              <Link to="/hospital" className="btn-outline">
+              <Link to={backPath} className="btn-outline">
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                 Back
               </Link>
@@ -184,7 +199,7 @@ export default function RequestStatus() {
               {
                 icon: Calendar,
                 label: 'Needed by',
-                value: request.requiredBy ? formatDate(request.requiredBy) : '—',
+                value: request.requiredBy ? formatDateTime(request.requiredBy) : '—',
               },
             ].map((item) => {
               const IconComp = item.icon
@@ -229,8 +244,9 @@ export default function RequestStatus() {
 
             <ol className="relative grid gap-5 sm:grid-cols-4">
               {FLOW.map((step, index) => {
-                const done = index <= currentStep && request.status !== 'cancelled'
-                const active = index === currentStep && request.status !== 'cancelled'
+                const isHalted = request.status === 'cancelled' || request.status === 'expired'
+                const done = index <= currentStep && !isHalted
+                const active = index === currentStep && !isHalted
                 const IconComp = FLOW_ICONS[step]
                 const isCompletedStep = step === 'completed' && done
 
@@ -282,6 +298,14 @@ export default function RequestStatus() {
           {request.status === 'cancelled' && (
             <Alert tone="error" className="mt-5">
               This request was cancelled.
+            </Alert>
+          )}
+          {request.status === 'expired' && (
+            <Alert tone="warning" className="mt-5">
+              This request automatically expired after passing its required-by deadline
+              {request.expiredAt ? ` (${formatDateTime(request.expiredAt)})` : ''}. Donors can no
+              longer accept, decline, or match to it, and the record is preserved for history &
+              reporting.
             </Alert>
           )}
           {request.status === 'declined' && (
@@ -346,10 +370,12 @@ export default function RequestStatus() {
               title="No donors contacted yet"
               message="Find compatible donors and send them a donation request."
               action={
-                <Link to={`/hospital/requests/${request.id}/donors`} className="btn-primary">
-                  <Search className="h-4 w-4" aria-hidden="true" />
-                  Find donors
-                </Link>
+                !terminal ? (
+                  <Link to={`/hospital/requests/${request.id}/donors`} className="btn-primary">
+                    <Search className="h-4 w-4" aria-hidden="true" />
+                    Find donors
+                  </Link>
+                ) : null
               }
             />
           ) : (
@@ -376,7 +402,7 @@ export default function RequestStatus() {
                   </div>
                   <div className="flex items-center gap-3">
                     <StatusBadge status={response.status} />
-                    {response.status === 'accepted' && (
+                    {response.status === 'accepted' && !terminal && (
                       <button
                         type="button"
                         className="btn-success text-xs"
@@ -392,6 +418,71 @@ export default function RequestStatus() {
               ))}
             </div>
           )}
+        </section>
+
+        {/* Chronological Immutable Audit History Timeline */}
+        <section className="mt-8">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="section-title mb-0 flex items-center gap-2">
+              <History className="h-5 w-5 text-primary" aria-hidden="true" />
+              Status & Audit History
+            </h2>
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-400">
+              <Shield className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+              Immutable chronological log
+            </span>
+          </div>
+
+          <div className="card p-5 sm:p-6">
+            {history.length === 0 ? (
+              <p className="py-4 text-center text-sm text-slate-500">
+                No audit history entries recorded for this request yet.
+              </p>
+            ) : (
+              <ol className="relative space-y-5 border-l-2 border-slate-200 pl-6">
+                {history.map((entry) => {
+                  const actionMeta = HISTORY_ACTION_META[entry.action] || {
+                    label: entry.action,
+                    tone: 'bg-slate-100 text-slate-700 border-slate-200',
+                  }
+                  return (
+                    <li key={entry.id} className="relative">
+                      <span
+                        className="absolute -left-[31px] top-1 flex h-3.5 w-3.5 items-center justify-center rounded-full border-2 border-white bg-primary shadow-sm"
+                        aria-hidden="true"
+                      />
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className={`badge ${actionMeta.tone}`}>{actionMeta.label}</span>
+                          <span className="text-xs font-semibold text-slate-500">
+                            {entry.previousStatus ? `${entry.previousStatus} → ` : ''}
+                            <strong className="text-heading">{entry.newStatus}</strong>
+                          </span>
+                        </div>
+                        <time
+                          dateTime={entry.createdAt}
+                          className="text-xs font-medium text-slate-400"
+                        >
+                          {formatDateTime(entry.createdAt)}
+                        </time>
+                      </div>
+                      <p className="mt-1.5 text-xs text-slate-500">
+                        Performed by <strong className="text-heading">{entry.performedByName}</strong>{' '}
+                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-slate-600">
+                          {entry.performedByRole}
+                        </span>
+                      </p>
+                      {entry.reason && (
+                        <p className="mt-1.5 rounded-xl bg-surface px-3 py-2 text-xs text-heading">
+                          {entry.reason}
+                        </p>
+                      )}
+                    </li>
+                  )
+                })}
+              </ol>
+            )}
+          </div>
         </section>
 
         {!terminal && (
@@ -427,6 +518,15 @@ export default function RequestStatus() {
             This will stop new donors from being contacted and remove this request from active
             matching. This cannot be undone.
           </p>
+          <div className="mt-4">
+            <TextAreaField
+              id="cancelReason"
+              label="Cancellation reason (recorded in audit log)"
+              placeholder="e.g. Requirement fulfilled internally / patient transferred"
+              value={cancelReason}
+              onChange={(e) => setCancelReason(e.target.value)}
+            />
+          </div>
         </Modal>
       </div>
     </PageTransition>

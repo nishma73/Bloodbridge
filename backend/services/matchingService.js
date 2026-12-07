@@ -126,8 +126,10 @@ const findMatchingDonors = async ({
       score -= Math.min(dist * 0.5, 30);
     }
 
+    const { latitude: _lat, longitude: _lng, address: _addr, ...safeDonor } = donor;
+
     return {
-      ...donor,
+      ...safeDonor,
       uid: donor.user._id.toString(),
       distanceKm: dist,
       isSameCity,

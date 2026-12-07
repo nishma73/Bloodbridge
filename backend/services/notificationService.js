@@ -57,10 +57,20 @@ const notifyHospitalOfDonorApplication = async ({ hospitalUserId, donorName, blo
   });
 };
 
+const notifyHospitalOfRequestExpiry = async ({ hospitalUserId, bloodGroup, units, city, requestId }) => {
+  return createNotification({
+    userId: hospitalUserId,
+    title: 'Blood request expired',
+    body: `Your ${bloodGroup} request for ${units} unit(s) in ${city} passed its required-by deadline and is now marked expired.`,
+    link: requestId ? `/hospital/requests/${requestId}` : '/hospital',
+  });
+};
+
 module.exports = {
   createNotification,
   notifyDonorsOfRequest,
   notifyHospitalOfDonorResponse,
   notifyDonorOfCompletion,
   notifyHospitalOfDonorApplication,
+  notifyHospitalOfRequestExpiry,
 };

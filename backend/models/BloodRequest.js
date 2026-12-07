@@ -74,10 +74,19 @@ const bloodRequestSchema = new mongoose.Schema(
     requiredBy: {
       type: Date,
       default: null,
+      index: true,
+    },
+    expiredAt: {
+      type: Date,
+      default: null,
+    },
+    expiryNotifiedAt: {
+      type: Date,
+      default: null,
     },
     status: {
       type: String,
-      enum: ['pending', 'sent', 'active', 'accepted', 'declined', 'completed', 'fulfilled', 'cancelled'],
+      enum: ['pending', 'sent', 'active', 'accepted', 'declined', 'completed', 'fulfilled', 'cancelled', 'expired'],
       default: 'pending',
       index: true,
     },
@@ -88,6 +97,7 @@ const bloodRequestSchema = new mongoose.Schema(
 );
 
 bloodRequestSchema.index({ status: 1, bloodGroup: 1, city: 1 });
+bloodRequestSchema.index({ status: 1, requiredBy: 1 });
 bloodRequestSchema.index({ hospital: 1, createdAt: -1 });
 
 const BloodRequest = mongoose.model('BloodRequest', bloodRequestSchema);
