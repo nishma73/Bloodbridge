@@ -8,7 +8,6 @@ import {
   Lock,
   Mail,
   MapPin,
-  Navigation,
   User,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
@@ -16,6 +15,7 @@ import { useToast } from '../context/ToastContext'
 import { BLOOD_GROUPS } from '../lib/blood'
 import { Alert, PhoneField, SelectField, TextField } from '../components/ui'
 import { PageTransition } from '../components/MotionPrimitives'
+import LocationPicker from '../components/LocationPicker'
 import { validateIndianPhoneNumber } from '../lib/validation'
 import Logo from '../components/Logo'
 
@@ -50,11 +50,23 @@ export default function Register() {
   const [form, setForm] = useState(emptyForm)
   const [error, setError] = useState('')
   const [phoneError, setPhoneError] = useState('')
+  const [locationError, setLocationError] = useState('')
   const [busy, setBusy] = useState(false)
 
   const update = (key) => (event) => {
     const value = event.target.type === 'checkbox' ? event.target.checked : event.target.value
     setForm((f) => ({ ...f, [key]: value }))
+  }
+
+  const handleLocationChange = ({ latitude, longitude, city, address }) => {
+    setLocationError('')
+    setForm((f) => ({
+      ...f,
+      latitude: latitude ?? f.latitude,
+      longitude: longitude ?? f.longitude,
+      city: city !== undefined ? city : f.city,
+      address: address !== undefined ? address : f.address,
+    }))
   }
 
   const handlePhoneChange = (event, digits) => {
@@ -82,27 +94,10 @@ export default function Register() {
     setPhoneError(check.isValid ? '' : check.error)
   }
 
-  const useMyLocation = () => {
-    if (!navigator.geolocation) {
-      toast.error('Geolocation is not supported by this browser.')
-      return
-    }
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setForm((f) => ({
-          ...f,
-          latitude: Number(pos.coords.latitude.toFixed(5)),
-          longitude: Number(pos.coords.longitude.toFixed(5)),
-        }))
-        toast.success('Location captured.')
-      },
-      () => toast.error('Could not access your location. Please enter coordinates manually.'),
-    )
-  }
-
   const handleSubmit = async (event) => {
     event.preventDefault()
     setError('')
+    setLocationError('')
 
     const phoneCheck = validateIndianPhoneNumber(form.phone)
     if (!phoneCheck.isValid) {
@@ -123,11 +118,20 @@ export default function Register() {
       return
     }
 
+    const resolvedCity = (form.city || form.address || '').trim()
+    if (!resolvedCity) {
+      const msg = 'Please select or enter a location.'
+      setLocationError(msg)
+      setError(msg)
+      return
+    }
+
     const base = {
       email: form.email.trim(),
       password: form.password,
       phone: phoneCheck.formatted,
-      city: form.city.trim(),
+      city: resolvedCity,
+      address: (form.address || resolvedCity).trim(),
       latitude: Number(form.latitude),
       longitude: Number(form.longitude),
     }
@@ -145,7 +149,6 @@ export default function Register() {
             hospitalName: form.hospitalName.trim(),
             registrationNumber: form.registrationNumber.trim(),
             contactPerson: form.contactPerson.trim(),
-            address: form.address.trim(),
           }
 
     setBusy(true)
@@ -267,14 +270,6 @@ export default function Register() {
                       placeholder="Dr. Priya Menon"
                     />
                   </div>
-                  <TextField
-                    id="address"
-                    icon={MapPin}
-                    label="Hospital address"
-                    value={form.address}
-                    onChange={update('address')}
-                    placeholder="12 MG Road, Bengaluru"
-                  />
                 </>
               )}
 
@@ -330,43 +325,28 @@ export default function Register() {
               <fieldset className="rounded-2xl border border-slate-200/80 bg-surface/70 p-4 sm:p-5">
                 <legend className="flex items-center gap-1.5 px-2 text-sm font-bold text-heading">
                   <MapPin className="h-4 w-4 text-primary" aria-hidden="true" />
-                  Location & Matching Coordinates
+                  {role === 'donor' ? 'Your Location' : 'Hospital Location'}
                 </legend>
-                <div className="mt-3 space-y-4">
-                  <TextField
-                    id="city"
-                    label={role === 'donor' ? 'Area / city' : 'City'}
-                    value={form.city}
-                    onChange={update('city')}
-                    placeholder="Koramangala, Bengaluru"
+                <div className="mt-3">
+                  <LocationPicker
+                    city={form.city}
+                    address={form.address}
+                    latitude={form.latitude}
+                    longitude={form.longitude}
+                    showRadius={false}
+                    onLocationChange={handleLocationChange}
+                    error={locationError}
+                    label={
+                      role === 'donor'
+                        ? 'Search your area, street, or city'
+                        : 'Search hospital name, street, or area'
+                    }
+                    placeholder={
+                      role === 'donor'
+                        ? 'e.g. Koramangala, Bengaluru'
+                        : 'e.g. Sunrise Multispeciality Hospital, Bengaluru'
+                    }
                   />
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <TextField
-                      id="latitude"
-                      type="number"
-                      step="0.00001"
-                      label="Latitude"
-                      value={form.latitude}
-                      onChange={update('latitude')}
-                    />
-                    <TextField
-                      id="longitude"
-                      type="number"
-                      step="0.00001"
-                      label="Longitude"
-                      value={form.longitude}
-                      onChange={update('longitude')}
-                    />
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <button type="button" onClick={useMyLocation} className="btn-outline text-xs">
-                      <Navigation className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                      Use my current location
-                    </button>
-                    <p className="text-xs text-slate-400">
-                      Powers radius-based donor search. Defaults to Bengaluru.
-                    </p>
-                  </div>
                 </div>
               </fieldset>
 

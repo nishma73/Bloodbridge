@@ -311,3 +311,97 @@ test('End-to-end request dispatch, donor response, and completion', async () => 
   assert.equal(completeRes.status, 200);
   assert.equal(completeRes.body.status, 'completed');
 });
+
+test('Location coordinates, address persistence, and coordinate bounds validation', async () => {
+  // 1. Register donor with Leaflet/Photon location data including address
+  const donorRegRes = await request(app)
+    .post('/api/auth/register')
+    .send({
+      email: 'geodonor@example.com',
+      password: 'password123',
+      role: 'donor',
+      name: 'Geo Donor',
+      bloodGroup: 'B+',
+      phone: '+91 9876501234',
+      city: 'Bengaluru',
+      address: '100 Feet Road, Indiranagar, Bengaluru, Karnataka, India',
+      latitude: 12.9784,
+      longitude: 77.6408,
+    });
+  assert.equal(donorRegRes.status, 201);
+  assert.equal(donorRegRes.body.user.city, 'Bengaluru');
+  assert.equal(donorRegRes.body.user.address, '100 Feet Road, Indiranagar, Bengaluru, Karnataka, India');
+  assert.equal(donorRegRes.body.user.latitude, 12.9784);
+  assert.equal(donorRegRes.body.user.longitude, 77.6408);
+
+  // 2. Reject invalid donor profile coordinate update
+  const badDonorUpdate = await request(app)
+    .put('/api/donors/profile')
+    .set('Authorization', `Bearer ${donorRegRes.body.token}`)
+    .send({ latitude: 95, longitude: 77.64 });
+  assert.equal(badDonorUpdate.status, 400);
+
+  // 3. Valid donor profile location update
+  const goodDonorUpdate = await request(app)
+    .put('/api/donors/profile')
+    .set('Authorization', `Bearer ${donorRegRes.body.token}`)
+    .send({
+      city: 'Koramangala',
+      address: '80 Feet Road, Koramangala, Bengaluru',
+      latitude: 12.9352,
+      longitude: 77.6245,
+    });
+  assert.equal(goodDonorUpdate.status, 200);
+  assert.equal(goodDonorUpdate.body.city, 'Koramangala');
+  assert.equal(goodDonorUpdate.body.address, '80 Feet Road, Koramangala, Bengaluru');
+  assert.equal(goodDonorUpdate.body.latitude, 12.9352);
+
+  // 4. Register hospital with selected map location and reject invalid registration coordinates
+  const badHospReg = await request(app)
+    .post('/api/auth/register')
+    .send({
+      email: 'badgeohosp@example.com',
+      password: 'password123',
+      role: 'hospital',
+      hospitalName: 'Bad Coord Hospital',
+      phone: '+91 9876501235',
+      city: 'Bengaluru',
+      latitude: 12.95,
+      longitude: 210,
+    });
+  assert.equal(badHospReg.status, 400);
+
+  const hospRegRes = await request(app)
+    .post('/api/auth/register')
+    .send({
+      email: 'geohosp@example.com',
+      password: 'password123',
+      role: 'hospital',
+      hospitalName: 'Manipal Blood Bank',
+      registrationNumber: 'KA-BLR-9090',
+      contactPerson: 'Dr. Kavya Rao',
+      phone: '+91 9876501236',
+      city: 'Bengaluru',
+      address: 'HAL Old Airport Road, Bengaluru, Karnataka, India',
+      latitude: 12.9592,
+      longitude: 77.6487,
+    });
+  assert.equal(hospRegRes.status, 201);
+  assert.equal(hospRegRes.body.user.address, 'HAL Old Airport Road, Bengaluru, Karnataka, India');
+  assert.equal(hospRegRes.body.user.latitude, 12.9592);
+
+  // 5. Reject out-of-range coordinates or radius on blood request creation
+  const badReqRes = await request(app)
+    .post('/api/requests')
+    .set('Authorization', `Bearer ${hospRegRes.body.token}`)
+    .send({
+      bloodGroup: 'B+',
+      units: 2,
+      urgency: 'urgent',
+      city: 'Bengaluru',
+      latitude: -120,
+      longitude: 77.6487,
+      radiusKm: 25,
+    });
+  assert.equal(badReqRes.status, 400);
+});

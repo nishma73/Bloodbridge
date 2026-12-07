@@ -8,6 +8,7 @@ import { BLOOD_GROUPS } from '../lib/blood'
 import { AvailabilityBadge, VerifiedBadge } from '../components/Badges'
 import { PageHeader, PhoneField, SelectField, TextField } from '../components/ui'
 import { PageTransition } from '../components/MotionPrimitives'
+import LocationPicker from '../components/LocationPicker'
 import { validateIndianPhoneNumber } from '../lib/validation'
 
 export default function Profile() {
@@ -16,6 +17,7 @@ export default function Profile() {
 
   const [form, setForm] = useState(user)
   const [phoneError, setPhoneError] = useState('')
+  const [locationError, setLocationError] = useState('')
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
@@ -25,6 +27,17 @@ export default function Profile() {
   const update = (key) => (event) => {
     const value = event.target.type === 'checkbox' ? event.target.checked : event.target.value
     setForm((f) => ({ ...f, [key]: value }))
+  }
+
+  const handleLocationChange = ({ latitude, longitude, city, address }) => {
+    setLocationError('')
+    setForm((f) => ({
+      ...f,
+      latitude: latitude ?? f.latitude,
+      longitude: longitude ?? f.longitude,
+      city: city !== undefined ? city : f.city,
+      address: address !== undefined ? address : f.address,
+    }))
   }
 
   const handlePhoneChange = (event) => {
@@ -59,6 +72,15 @@ export default function Profile() {
       return
     }
     setPhoneError('')
+    setLocationError('')
+
+    const resolvedCity = (form.city || form.address || '').trim()
+    if (!resolvedCity) {
+      const msg = 'Please select or enter a location.'
+      setLocationError(msg)
+      toast.error(msg)
+      return
+    }
 
     setBusy(true)
     try {
@@ -68,7 +90,8 @@ export default function Profile() {
               name: form.name,
               bloodGroup: form.bloodGroup,
               phone: phoneCheck.formatted,
-              city: form.city,
+              city: resolvedCity,
+              address: (form.address || resolvedCity).trim(),
               latitude: Number(form.latitude),
               longitude: Number(form.longitude),
               available: form.available,
@@ -78,8 +101,8 @@ export default function Profile() {
               registrationNumber: form.registrationNumber,
               contactPerson: form.contactPerson,
               phone: phoneCheck.formatted,
-              city: form.city,
-              address: form.address,
+              city: resolvedCity,
+              address: (form.address || resolvedCity).trim(),
               latitude: Number(form.latitude),
               longitude: Number(form.longitude),
             }
@@ -184,17 +207,10 @@ export default function Profile() {
                     onChange={update('contactPerson')}
                   />
                 </div>
-                <TextField
-                  id="address"
-                  icon={MapPin}
-                  label="Address"
-                  value={form.address || ''}
-                  onChange={update('address')}
-                />
               </>
             )}
 
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="sm:max-w-sm">
               <PhoneField
                 id="phone"
                 label="Phone number"
@@ -206,33 +222,30 @@ export default function Profile() {
                 hint="10-digit mobile number"
                 placeholder="98765 43210"
               />
-              <TextField
-                id="city"
-                icon={MapPin}
-                label="City / area"
-                value={form.city || ''}
-                onChange={update('city')}
-              />
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <TextField
-                id="latitude"
-                type="number"
-                step="0.00001"
-                label="Latitude"
-                value={form.latitude ?? ''}
-                onChange={update('latitude')}
-              />
-              <TextField
-                id="longitude"
-                type="number"
-                step="0.00001"
-                label="Longitude"
-                value={form.longitude ?? ''}
-                onChange={update('longitude')}
-              />
-            </div>
+            <fieldset className="rounded-2xl border border-slate-200/80 bg-surface/70 p-4 sm:p-5">
+              <legend className="flex items-center gap-1.5 px-2 text-sm font-bold text-heading">
+                <MapPin className="h-4 w-4 text-primary" aria-hidden="true" />
+                {user.role === 'donor' ? 'Your Location' : 'Hospital Location'}
+              </legend>
+              <div className="mt-3">
+                <LocationPicker
+                  city={form.city || ''}
+                  address={form.address || ''}
+                  latitude={form.latitude}
+                  longitude={form.longitude}
+                  showRadius={false}
+                  onLocationChange={handleLocationChange}
+                  error={locationError}
+                  label={
+                    user.role === 'donor'
+                      ? 'Search your area, street, or city'
+                      : 'Search hospital name, street, or area'
+                  }
+                />
+              </div>
+            </fieldset>
 
             {user.role === 'donor' && (
               <label className="flex cursor-pointer items-center gap-3 rounded-2xl border border-primary/15 bg-softpink/60 p-4 transition hover:bg-softpink">

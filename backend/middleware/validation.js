@@ -49,6 +49,25 @@ const validateIndianPhoneField = (field = 'phone') =>
       return true;
     });
 
+const validateCoordinates = (latitude, longitude) => {
+  const result = { valid: true };
+  if (latitude !== undefined && latitude !== null && latitude !== '') {
+    const latNum = Number(latitude);
+    if (!Number.isFinite(latNum) || latNum < -90 || latNum > 90) {
+      return { valid: false, error: 'Latitude must be a valid number between -90 and 90.' };
+    }
+    result.latitude = latNum;
+  }
+  if (longitude !== undefined && longitude !== null && longitude !== '') {
+    const lngNum = Number(longitude);
+    if (!Number.isFinite(lngNum) || lngNum < -180 || lngNum > 180) {
+      return { valid: false, error: 'Longitude must be a valid number between -180 and 180.' };
+    }
+    result.longitude = lngNum;
+  }
+  return result;
+};
+
 const registerValidation = [
   body('email')
     .isEmail()
@@ -64,6 +83,14 @@ const registerValidation = [
   body('city')
     .notEmpty()
     .withMessage('City is required'),
+  body('latitude')
+    .optional({ values: 'null' })
+    .isFloat({ min: -90, max: 90 })
+    .withMessage('Latitude must be between -90 and 90'),
+  body('longitude')
+    .optional({ values: 'null' })
+    .isFloat({ min: -180, max: 180 })
+    .withMessage('Longitude must be between -180 and 180'),
   validateRequest,
 ];
 
@@ -92,12 +119,25 @@ const bloodRequestValidation = [
   body('city')
     .notEmpty()
     .withMessage('City is required'),
+  body('latitude')
+    .optional({ values: 'null' })
+    .isFloat({ min: -90, max: 90 })
+    .withMessage('Latitude must be between -90 and 90'),
+  body('longitude')
+    .optional({ values: 'null' })
+    .isFloat({ min: -180, max: 180 })
+    .withMessage('Longitude must be between -180 and 180'),
+  body('radiusKm')
+    .optional({ values: 'null' })
+    .isFloat({ min: 1, max: 500 })
+    .withMessage('Search radius must be between 1 and 500 km'),
   validateRequest,
 ];
 
 module.exports = {
   validateRequest,
   validateIndianPhoneField,
+  validateCoordinates,
   registerValidation,
   loginValidation,
   bloodRequestValidation,

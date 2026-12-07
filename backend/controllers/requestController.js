@@ -50,11 +50,15 @@ const createRequest = async (req, res, next) => {
     const resolvedLat =
       latitude !== undefined && latitude !== null && latitude !== '' && !Number.isNaN(Number(latitude))
         ? Number(latitude)
-        : (hospitalProfile && hospitalProfile.latitude) || 12.9716;
+        : hospitalProfile && typeof hospitalProfile.latitude === 'number'
+          ? hospitalProfile.latitude
+          : 12.9716;
     const resolvedLon =
       longitude !== undefined && longitude !== null && longitude !== '' && !Number.isNaN(Number(longitude))
         ? Number(longitude)
-        : (hospitalProfile && hospitalProfile.longitude) || 77.5946;
+        : hospitalProfile && typeof hospitalProfile.longitude === 'number'
+          ? hospitalProfile.longitude
+          : 77.5946;
     const resolvedPhone =
       contactPhone || (hospitalProfile && hospitalProfile.phone) || '';
 

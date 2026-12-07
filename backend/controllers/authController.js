@@ -124,6 +124,15 @@ const register = async (req, res, next) => {
       role,
     });
 
+    const resolvedLat =
+      latitude !== undefined && latitude !== null && latitude !== '' && Number.isFinite(Number(latitude))
+        ? Number(latitude)
+        : 12.9716;
+    const resolvedLon =
+      longitude !== undefined && longitude !== null && longitude !== '' && Number.isFinite(Number(longitude))
+        ? Number(longitude)
+        : 77.5946;
+
     // Create Role-specific Profile
     if (role === 'donor') {
       await DonorProfile.create({
@@ -132,9 +141,9 @@ const register = async (req, res, next) => {
         bloodGroup,
         phone: normalizedPhone,
         city: (city || 'Bengaluru').trim(),
-        address: address || '',
-        latitude: Number(latitude) || 12.9716,
-        longitude: Number(longitude) || 77.5946,
+        address: (address || '').trim(),
+        latitude: resolvedLat,
+        longitude: resolvedLon,
         available: available !== false,
         age: Number(age) || 25,
         gender: gender || 'prefer_not_to_say',
@@ -148,9 +157,9 @@ const register = async (req, res, next) => {
         contactPerson: (contactPerson || 'Hospital Admin').trim(),
         phone: normalizedPhone,
         city: (city || 'Bengaluru').trim(),
-        address: address || '',
-        latitude: Number(latitude) || 12.9716,
-        longitude: Number(longitude) || 77.5946,
+        address: (address || '').trim(),
+        latitude: resolvedLat,
+        longitude: resolvedLon,
         verified: false, // Requires admin verification
       });
     }

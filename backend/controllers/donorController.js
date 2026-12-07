@@ -91,6 +91,19 @@ const updateProfile = async (req, res, next) => {
       updates.phone = `+91 ${digitsOnly}`;
     }
 
+    if (updates.latitude !== undefined || updates.longitude !== undefined) {
+      const { validateCoordinates } = require('../middleware/validation');
+      const coordCheck = validateCoordinates(updates.latitude, updates.longitude);
+      if (!coordCheck.valid) {
+        return res.status(400).json({
+          success: false,
+          message: coordCheck.error,
+        });
+      }
+      if (coordCheck.latitude !== undefined) updates.latitude = coordCheck.latitude;
+      if (coordCheck.longitude !== undefined) updates.longitude = coordCheck.longitude;
+    }
+
     let profile = await DonorProfile.findOne({ user: targetUserId });
     if (!profile) {
       // Auto-create if not exists yet
